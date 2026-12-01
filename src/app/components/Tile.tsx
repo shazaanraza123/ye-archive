@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 import { Link } from "react-router";
 import { imgUrl } from "@/lib/img";
+import { sourceUrl } from "@/lib/sources";
 import { useBoard } from "../board-context";
 
 export type TileData = {
@@ -65,13 +66,34 @@ export function Tile({ tile, sizes = 400, labeled = false, eager = false, to, sa
             {tile.y ? ` · ${tile.y}` : ""}
           </span>
           {saveable ? (
-            <button type="button" className="tile__save" aria-label={saved ? "Remove from board" : "Save to board"} onClick={onSave}>
+            <button
+              type="button"
+              className="tile__save"
+              tabIndex={-1}
+              aria-label={saved ? "Remove from board" : "Save to board"}
+              onClick={onSave}
+            >
               {saved ? "■" : "□"}
             </button>
           ) : null}
         </span>
       ) : null}
-      {href && tile.src ? <span className="tile__credit">{tile.src}</span> : null}
+      {tile.src ? (
+        <button
+          type="button"
+          className="tile__credit"
+          tabIndex={-1}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const url = sourceUrl(tile.src);
+            if (url) window.open(url, "_blank", "noopener,noreferrer");
+          }}
+        >
+          {tile.src}
+        </button>
+      ) : null}
       {labeled ? <span className="tile__label">{tile.m}</span> : null}
     </>
   );

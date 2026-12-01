@@ -51,6 +51,29 @@
   text-underline-offset: 4px;
 }
 
+.ye a:focus-visible,
+.ye button:focus-visible,
+.ye input:focus-visible,
+.ye select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.ye a.tile:focus-visible,
+.tile:focus-visible {
+  outline: none;
+  z-index: 2;
+}
+
+.tile:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--paper);
+}
+
 .ye-page {
   padding: 0 28px 80px;
 }
@@ -1131,6 +1154,7 @@
   position: absolute;
   left: 0;
   right: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1151,12 +1175,24 @@
   bottom: 0;
 }
 
+.tile__band > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 .tile__credit {
   top: 0;
+  right: auto;
   height: 22px;
-  background: transparent;
-  color: var(--mute);
+  width: auto;
+  max-width: calc(100% - 16px);
+  background: var(--paper);
+  color: var(--ink);
   justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
 }
 
 .tile__save {
@@ -1188,14 +1224,22 @@
 @media (hover: hover) and (pointer: fine) {
   .tile:hover .tile__band,
   .tile:hover .tile__credit,
-  .tile:focus-visible .tile__band {
+  .tile:focus-visible .tile__band,
+  .tile:focus-visible .tile__credit {
     opacity: 1;
     pointer-events: auto;
   }
 
-  .tile:hover .tile__label {
+  .tile:hover .tile__label,
+  .tile:focus-visible .tile__label {
     opacity: 0;
   }
+}
+
+.tile:focus-visible .tile__band,
+.tile:focus-visible .tile__credit {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .home__enter {
@@ -1283,6 +1327,24 @@
 
 .record-v2 {
   padding-bottom: 80px;
+}
+
+.record-v2__shot {
+  position: relative;
+}
+
+.record-v2__credit {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  font-family: var(--font-meta);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 4px 8px;
 }
 
 .record-v2__frame {
@@ -1486,9 +1548,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tile__band,
   .tile__credit,
-  .fade-in {
-    transition: none;
-    animation: none;
+  .fade-in,
+  .ye * {
+    transition: none !important;
+    animation: none !important;
   }
 }
 

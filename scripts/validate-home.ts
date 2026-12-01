@@ -203,7 +203,7 @@ const generated = {
         slug: w.slug,
         name: w.name,
         years: w.years,
-        cover: { id: cover.id, t: cover.t, y: cover.y, m: cover.m, i: cover.i, bg: cover.bg ?? null },
+        cover: { id: cover.id, t: cover.t, y: cover.y, m: cover.m, i: cover.i, src: cover.src, bg: cover.bg ?? null },
       };
     }),
   sources: Object.entries(sourceCounts)
