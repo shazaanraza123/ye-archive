@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { readBoard, toggleBoardId, writeBoard } from "@/lib/board";
+import { addBoardIds, readBoard, toggleBoardId, writeBoard } from "@/lib/board";
 
 type Ctx = {
   ids: string[];
   count: number;
   has: (id: string) => boolean;
   toggle: (id: string) => boolean;
+  addMany: (incoming: string[]) => void;
   toast: string | null;
 };
 
@@ -37,15 +38,25 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     return added;
   }, []);
 
+  const addMany = useCallback((incoming: string[]) => {
+    setIds((prev) => {
+      const next = addBoardIds(prev, incoming);
+      writeBoard({ v: 1, ids: next, updated: new Date().toISOString() });
+      return next;
+    });
+    setToast("SAVED · VIEW BOARD");
+  }, []);
+
   const value = useMemo<Ctx>(
     () => ({
       ids,
       count: ids.length,
       has: (id: string) => ids.includes(id),
       toggle,
+      addMany,
       toast,
     }),
-    [ids, toggle, toast],
+    [ids, toggle, addMany, toast],
   );
 
   return <BoardCtx.Provider value={value}>{children}</BoardCtx.Provider>;

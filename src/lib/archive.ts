@@ -323,7 +323,24 @@ export function loadVisualIndex(): Promise<VisualRow[]> {
   return visualPromise;
 }
 
-export type WorkSummary = { slug: string; name: string; years: [string, string] };
+export type WorkSummary = {
+  slug: string;
+  name: string;
+  years: [string, string];
+  kind?: string;
+  parent?: string | null;
+  count?: number;
+  image_count?: number;
+  domains?: Record<string, number>;
+  covers?: string[];
+  threads?: string[];
+};
+
+export type WorkDetail = WorkSummary & {
+  children?: string[];
+  sources?: Record<string, number>;
+  ids: string[];
+};
 
 let worksPromise: Promise<WorkSummary[]> | null = null;
 
@@ -337,6 +354,20 @@ export function loadWorksIndex(): Promise<WorkSummary[]> {
       .then((data: { works: WorkSummary[] }) => data.works);
   }
   return worksPromise;
+}
+
+const workDetailCache = new Map<string, Promise<WorkDetail | null>>();
+
+export function loadWorkDetail(slug: string): Promise<WorkDetail | null> {
+  let p = workDetailCache.get(slug);
+  if (!p) {
+    p = fetch(`/idx/work/${encodeURIComponent(slug)}.json`).then((res) => {
+      if (!res.ok) return null;
+      return res.json();
+    });
+    workDetailCache.set(slug, p);
+  }
+  return p;
 }
 
 export function displayDate(date: string | null | undefined, year: string | null | undefined): string | null {

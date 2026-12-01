@@ -6,7 +6,7 @@ import { useBoard } from "../board-context";
 
 function isOn(to: string, pathname: string) {
   if (to === "/archive") return pathname === "/archive";
-  if (to === "/work") return pathname === "/work" || pathname.startsWith("/work/") || pathname.startsWith("/era/");
+  if (to === "/work") return pathname === "/work" || pathname.startsWith("/work/");
   if (to === "/board") return pathname === "/board";
   if (to === "/medium") {
     return (

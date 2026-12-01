@@ -1,42 +1,111 @@
-import { useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { hitMatchesWork, slugify, type SearchHit, type WorkIndex } from "@/lib/archive";
-import { ArchiveBrowser, DisciplineLinks } from "../components/ArchiveBrowser";
-import { useJson } from "../useArchive";
+import {
+  loadVisualIndex,
+  loadWorkDetail,
+  loadWorksIndex,
+  type VisualRow,
+  type WorkDetail,
+  type WorkSummary,
+} from "@/lib/archive";
+import { loadTextDecades, type TextRow } from "@/lib/archive-query";
+import { threadsForWork } from "@/lib/threads";
+import { asTile, formatYears, mediumOrder, pickMosaic } from "@/lib/work";
+import { Tile } from "../components/Tile";
 
-type ProjectRow = WorkIndex & { project?: string | string[] };
+const MUSIC_ROWS = 12;
+const IMAGE_ROW_CAP = 24;
 
-type ProjectsFile = {
-  works: WorkIndex[];
-  projects: ProjectRow[];
-};
-
-function matchesWork(h: SearchHit, work: ProjectRow, slug: string) {
-  if (work.era || work.titleIncludes || Array.isArray(work.project)) {
-    return hitMatchesWork(h, work);
+function decadesForWork(years: [string, string] | undefined): string[] {
+  if (!years?.length) return ["undated"];
+  const a = parseInt(years[0], 10);
+  const b = parseInt(years[1], 10);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return ["undated"];
+  const out = new Set<string>();
+  for (let y = Math.min(a, b); y <= Math.max(a, b); y++) {
+    out.add(`${Math.floor(y / 10) * 10}s`);
   }
-  if (typeof work.project === "string") return h.project === work.project;
-  return slugify(h.project ?? "") === slug;
+  return [...out];
 }
 
 export function WorkSlug() {
   const { slug = "" } = useParams();
-  const data = useJson<ProjectsFile>("/index/projects.json");
+  const [work, setWork] = useState<WorkDetail | null | undefined>(undefined);
+  const [visual, setVisual] = useState<VisualRow[] | null>(null);
+  const [works, setWorks] = useState<WorkSummary[]>([]);
+  const [musicText, setMusicText] = useState<TextRow[] | null>(null);
 
-  const work =
-    data?.works.find((w) => w.slug === slug) ??
-    data?.projects.find((p) => p.slug === slug) ??
-    null;
+  useEffect(() => {
+    let alive = true;
+    setWork(undefined);
+    setMusicText(null);
+    loadWorkDetail(slug).then((row) => {
+      if (alive) setWork(row);
+    });
+    loadVisualIndex().then((rows) => {
+      if (alive) setVisual(rows);
+    });
+    loadWorksIndex().then((rows) => {
+      if (alive) setWorks(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [slug]);
 
-  const match = useCallback(
-    (h: SearchHit) => (work ? matchesWork(h, work, slug) : false),
-    [work, slug],
+  const hasMusic = (work?.domains?.MUSIC ?? 0) > 0;
+
+  useEffect(() => {
+    if (!work || !hasMusic) return;
+    let alive = true;
+    loadTextDecades(decadesForWork(work.years)).then((rows) => {
+      if (alive) setMusicText(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [work, hasMusic]);
+
+  const pool = useMemo(
+    () => (visual && work ? visual.filter((v) => v.w === work.slug && v.i) : []),
+    [visual, work],
   );
 
-  if (data && !work) {
+  const mosaic = useMemo(
+    () => (visual && work ? pickMosaic(visual, work.slug, work.covers ?? []) : []),
+    [visual, work],
+  );
+
+  const mediums = useMemo(() => mediumOrder(work?.domains), [work]);
+  const threads = useMemo(
+    () => (work ? threadsForWork(work.slug, work.ids) : []),
+    [work],
+  );
+  const children = useMemo(
+    () => works.filter((w) => w.parent === slug),
+    [works, slug],
+  );
+  const parent = work?.parent ? works.find((w) => w.slug === work.parent) : undefined;
+
+  const musicRows = useMemo(() => {
+    if (!work) return [];
+    const fromText = (musicText ?? []).filter((r) => r.w === work.slug && r.m === "music");
+    if (fromText.length) return fromText.slice(0, MUSIC_ROWS);
+    return pool.filter((v) => v.m === "music").slice(0, MUSIC_ROWS);
+  }, [musicText, pool, work]);
+
+  if (work === undefined) {
     return (
-      <main className="year fade-in">
-        <p className="meta">No project in the index uses that name.</p>
+      <main className="work-page">
+        <p className="meta">Loading…</p>
+      </main>
+    );
+  }
+
+  if (!work) {
+    return (
+      <main className="work-page">
+        <p className="meta">No work uses that name.</p>
         <Link to="/work" className="meta">
           ← Work
         </Link>
@@ -44,36 +113,139 @@ export function WorkSlug() {
     );
   }
 
-  const label = work?.label ?? (typeof work?.project === "string" ? work.project : slug);
-  const counts = work?.domains ?? {};
+  const years = formatYears(work.years);
 
   return (
-    <main className="year fade-in">
-      <p className="meta">
+    <main className="work-page">
+      <p className="meta work-page__crumb">
         <Link to="/work">Work</Link>
-        {slug === "yeezus" ? (
+        {parent ? (
           <>
             {" · "}
-            <Link to="/era/yeezus">Yeezus environment</Link>
-          </>
-        ) : null}
-        {slug === "glow-in-the-dark" ? (
-          <>
-            {" · "}
-            <Link to="/record/yetracker-3b678731de5e1b3a">Glow record</Link>
-            {" · "}
-            <Link to="/connections">Connections</Link>
+            <Link to={`/work/${parent.slug}`}>{parent.name}</Link>
           </>
         ) : null}
       </p>
-      <h1 className="year__h">{label}</h1>
-      <p className="meta" style={{ maxWidth: 560, marginBottom: 36 }}>
-        {work
-          ? `${work.count.toLocaleString()} records whose project, era, or title the source ties to this work. Cross-medium only where the metadata says so.`
-          : "Loading…"}
+      <h1 className="work-page__name">{work.name}</h1>
+      <p className="meta work-page__years">
+        {years}
+        {work.count != null ? ` · ${work.count.toLocaleString()} records` : ""}
+        {work.image_count != null ? ` · ${work.image_count.toLocaleString()} with images` : ""}
       </p>
-      <DisciplineLinks counts={counts} toFor={(domain) => `/medium/${domain.toLowerCase()}`} />
-      {work ? <ArchiveBrowser match={match} groupByDomain /> : null}
+      <p className="work-page__counts">
+        {mediums.map((m, i) => (
+          <span key={m.slug}>
+            {i ? " · " : null}
+            <Link to={`/archive?m=${encodeURIComponent(m.slug)}&w=${encodeURIComponent(work.slug)}`}>
+              {m.domain} {m.count.toLocaleString()}
+            </Link>
+          </span>
+        ))}
+      </p>
+
+      {mosaic.length ? (
+        <section className="work-page__mosaic wall" aria-label="Cover mosaic">
+          {mosaic.map((row) => (
+            <Tile key={row.id} tile={asTile(row)} labeled />
+          ))}
+        </section>
+      ) : null}
+
+      {threads.length ? (
+        <section className="work-page__threads" aria-label="Threads in this work">
+          <h2 className="meta meta-ink">Threads in this work</h2>
+          <div className="work-page__thread-row">
+            {threads.map((th) => {
+              const cover =
+                mosaic.find((r) => th.ids.includes(r.id)) ??
+                pool.find((r) => th.ids.includes(r.id)) ??
+                mosaic[0];
+              return (
+                <Link key={th.slug} to={`/thread/${th.slug}`} className="work-page__thread">
+                  {cover ? <Tile tile={asTile(cover)} to={false} /> : null}
+                  <span className="meta">Thread {String(th.number).padStart(2, "0")}</span>
+                  <span className="work-page__thread-name">{th.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {children.length ? (
+        <p className="meta work-page__children">
+          Also{" "}
+          {children.map((c, i) => (
+            <span key={c.slug}>
+              {i ? ", " : null}
+              <Link to={`/work/${c.slug}`}>{c.name}</Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
+
+      {mediums.map((m) => {
+        if (m.slug === "music") {
+          const n = m.count;
+          return (
+            <section key={m.slug} className="work-sec" aria-label="Music">
+              <div className="work-sec__head">
+                <h2 className="meta meta-ink">Music</h2>
+                <span className="meta">{n.toLocaleString()}</span>
+              </div>
+              {musicRows.length ? (
+                <div className="work-sec__compact">
+                  {musicRows.map((row) => (
+                    <Link key={row.id} to={`/record/${row.id}`} className="work-sec__row">
+                      <span className="work-sec__title">{row.t}</span>
+                      <span className="meta">{row.y ?? "—"}</span>
+                      <span className="meta">{"ty" in row ? row.ty : ""}</span>
+                      <span className="meta">{"s" in row ? row.s : ""}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+              <Link
+                className="work-sec__all"
+                to={`/archive?mode=index&m=music&w=${encodeURIComponent(work.slug)}`}
+              >
+                View all {n.toLocaleString()} in Index
+              </Link>
+            </section>
+          );
+        }
+
+        const tiles = pool.filter((v) => v.m === m.slug);
+        const shown = tiles.slice(0, IMAGE_ROW_CAP);
+        if (!shown.length && m.count === 0) return null;
+        return (
+          <section key={m.slug} className="work-sec" aria-label={m.domain}>
+            <div className="work-sec__head">
+              <h2 className="meta meta-ink">{m.domain}</h2>
+              <span className="meta">{m.count.toLocaleString()}</span>
+            </div>
+            {shown.length ? (
+              <div className="work-sec__strip">
+                {shown.map((row) => (
+                  <Tile key={row.id} tile={asTile(row)} />
+                ))}
+              </div>
+            ) : null}
+            {m.count > shown.length ? (
+              <Link
+                className="work-sec__all"
+                to={
+                  shown.length
+                    ? `/archive?m=${encodeURIComponent(m.slug)}&w=${encodeURIComponent(work.slug)}`
+                    : `/archive?mode=index&m=${encodeURIComponent(m.slug)}&w=${encodeURIComponent(work.slug)}`
+                }
+              >
+                View all {m.count.toLocaleString()} in {shown.length ? "Archive" : "Index"}
+              </Link>
+            ) : null}
+          </section>
+        );
+      })}
     </main>
   );
 }
