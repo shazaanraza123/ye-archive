@@ -22,12 +22,14 @@ type Props = {
   eager?: boolean;
   /** Record link by default. `false` renders a non-interactive face (parent is the link). */
   to?: string | false;
+  saveable?: boolean;
 };
 
-export function Tile({ tile, sizes = 400, labeled = false, eager = false, to }: Props) {
+export function Tile({ tile, sizes = 400, labeled = false, eager = false, to, saveable = true }: Props) {
   const board = useBoard();
   const saved = board.has(tile.id);
   const press = useRef<number | null>(null);
+  const held = useRef(false);
   const src = tile.i ? imgUrl("", sizes, tile.i) : null;
   const fit = tile.f ?? "contain";
   const alt = [tile.t, tile.y, tile.m].filter(Boolean).join(" · ");
@@ -62,9 +64,11 @@ export function Tile({ tile, sizes = 400, labeled = false, eager = false, to }: 
             {tile.t}
             {tile.y ? ` · ${tile.y}` : ""}
           </span>
-          <button type="button" className="tile__save" aria-label={saved ? "Remove from board" : "Save to board"} onClick={onSave}>
-            {saved ? "■" : "□"}
-          </button>
+          {saveable ? (
+            <button type="button" className="tile__save" aria-label={saved ? "Remove from board" : "Save to board"} onClick={onSave}>
+              {saved ? "■" : "□"}
+            </button>
+          ) : null}
         </span>
       ) : null}
       {href && tile.src ? <span className="tile__credit">{tile.src}</span> : null}
@@ -72,19 +76,30 @@ export function Tile({ tile, sizes = 400, labeled = false, eager = false, to }: 
     </>
   );
 
+  function clearPress() {
+    if (press.current) window.clearTimeout(press.current);
+    press.current = null;
+  }
+
   const pointer = {
     onPointerDown: () => {
-      press.current = window.setTimeout(() => board.toggle(tile.id), 520);
+      if (!saveable) return;
+      held.current = false;
+      press.current = window.setTimeout(() => {
+        held.current = true;
+        board.toggle(tile.id);
+      }, 520);
     },
-    onPointerUp: () => {
-      if (press.current) window.clearTimeout(press.current);
-      press.current = null;
-    },
-    onPointerLeave: () => {
-      if (press.current) window.clearTimeout(press.current);
-      press.current = null;
-    },
+    onPointerUp: () => clearPress(),
+    onPointerCancel: () => clearPress(),
+    onPointerLeave: () => clearPress(),
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
+    onClick: (e: MouseEvent) => {
+      if (!held.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      held.current = false;
+    },
   };
 
   if (!href) {

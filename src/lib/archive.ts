@@ -221,18 +221,6 @@ export async function loadRecord(id: string): Promise<PackedRecord | null> {
   return rows.find((r) => r.id === id) ?? packedById(id);
 }
 
-let indexPromise: Promise<SearchHit[]> | null = null;
-
-export function loadSearchIndex(): Promise<SearchHit[]> {
-  if (!indexPromise) {
-    indexPromise = fetch("/search-index.json").then((res) => {
-      if (!res.ok) throw new Error("search-index missing");
-      return res.json();
-    });
-  }
-  return indexPromise;
-}
-
 export type YearIndex = { year: string; count: number; domains: Record<string, number>; with_image: number };
 export type DomainIndex = {
   domain: string;

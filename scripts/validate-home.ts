@@ -51,21 +51,37 @@ const visual = JSON.parse(readFileSync(join(root, "public/idx/visual.json"), "ut
 const worksFile = JSON.parse(readFileSync(join(root, "public/idx/works.json"), "utf8")) as {
   works: WorkRow[];
 };
-const slim = JSON.parse(readFileSync(join(root, "public/search-index.json"), "utf8")) as {
+const TEXT_DECADES = [
+  "1910s",
+  "1940s",
+  "1950s",
+  "1960s",
+  "1970s",
+  "1980s",
+  "1990s",
+  "2000s",
+  "2010s",
+  "2020s",
+  "undated",
+];
+type TextRow = {
   id: string;
-  title: string;
-  year: string | null;
-  domain: string;
-  type: string;
-  work_slug?: string | null;
-  img: string | null;
-  source_name: string | null;
-  source_url: string | null;
-  status: string;
-}[];
+  t: string;
+  y: string | null;
+  m: string;
+  src?: string | null;
+  w?: string | null;
+};
+const text: TextRow[] = TEXT_DECADES.flatMap((d) => {
+  try {
+    return JSON.parse(readFileSync(join(root, `public/idx/text/${d}.json`), "utf8")) as TextRow[];
+  } catch {
+    return [];
+  }
+});
 
 const visualById = new Map(visual.map((r) => [r.id, r]));
-const slimById = new Map(slim.map((r) => [r.id, r]));
+const textById = new Map(text.map((r) => [r.id, r]));
 const errors: string[] = [];
 
 if (!Array.isArray(home.ids) || home.ids.length !== 48) {
@@ -113,9 +129,9 @@ for (const th of threadsFile.threads) {
   const meds = new Set<string>();
   for (const id of th.ids) {
     const v = visualById.get(id);
-    const s = slimById.get(id);
+    const s = textById.get(id);
     if (!v && !s) errors.push(`thread ${th.slug} id ${id} is not in the archive`);
-    meds.add((v?.m ?? s?.domain ?? "").toLowerCase());
+    meds.add((v?.m ?? s?.m ?? "").toLowerCase());
   }
   if (meds.size < 3) errors.push(`thread ${th.slug} spans ${meds.size} mediums (need ≥3)`);
 }
@@ -134,8 +150,8 @@ const SOURCE_URLS: Record<string, string> = {
 };
 
 const sourceCounts: Record<string, number> = {};
-for (const r of slim) {
-  const n = r.source_name ?? "Unknown";
+for (const r of text) {
+  const n = r.src ?? "Unknown";
   sourceCounts[n] = (sourceCounts[n] ?? 0) + 1;
 }
 
@@ -157,21 +173,21 @@ function tileOf(row: VisualRow, index: number) {
 function resolveThreadTile(id: string) {
   const v = visualById.get(id);
   if (v) return { id: v.id, t: v.t, y: v.y, m: v.m, w: v.w, i: v.i, src: v.src };
-  const s = slimById.get(id);
+  const s = textById.get(id);
   if (!s) return null;
   return {
     id: s.id,
-    t: s.title,
-    y: s.year,
-    m: s.domain.toLowerCase(),
-    w: s.work_slug ?? null,
-    i: s.img,
-    src: s.source_name,
+    t: s.t,
+    y: s.y,
+    m: s.m,
+    w: s.w ?? null,
+    i: null as string | null,
+    src: s.src ?? null,
   };
 }
 
 const generated = {
-  records: slim.length,
+  records: text.length,
   with_images: visual.length,
   wall: wall.map((r, i) => tileOf(r, i)),
   threads: threadsFile.threads.map((th) => ({

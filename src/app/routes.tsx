@@ -2,10 +2,10 @@ import { lazy } from "react";
 import { createBrowserRouter, Navigate, Outlet, useParams } from "react-router";
 import { ArchiveShell } from "./ArchiveShell";
 import { Home } from "./pages/Home";
-import { BoardPage } from "./pages/Board";
 import { RecordPage } from "./pages/Record";
 
 const ArchivePage = lazy(() => import("./pages/Archive").then((m) => ({ default: m.ArchivePage })));
+const BoardPage = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardPage })));
 const WorkIndexPage = lazy(() => import("./pages/Work").then((m) => ({ default: m.WorkIndexPage })));
 const WorkSlug = lazy(() => import("./pages/WorkSlug").then((m) => ({ default: m.WorkSlug })));
 const ThreadPage = lazy(() => import("./pages/Thread").then((m) => ({ default: m.ThreadPage })));

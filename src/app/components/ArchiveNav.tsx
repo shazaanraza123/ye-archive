@@ -66,7 +66,7 @@ export function ArchiveNav() {
           onClick={() => nav("/search")}
           aria-label="Search"
         >
-          Search
+          ⌕
         </button>
       </nav>
       <div className="ye-nav__mobile">
@@ -118,6 +118,10 @@ export function ArchiveNav() {
         <div className="ye-toast" role="status">
           {board.toast === "SAVED · VIEW BOARD" ? (
             <NavLink to="/board">SAVED · VIEW BOARD</NavLink>
+          ) : board.toast.includes("UNDO") ? (
+            <button type="button" onClick={board.undo}>
+              {board.toast}
+            </button>
           ) : (
             board.toast
           )}

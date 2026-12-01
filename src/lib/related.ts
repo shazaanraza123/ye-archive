@@ -1,4 +1,4 @@
-import type { PackedRecord, SearchHit, VisualRow } from "./archive";
+import type { PackedRecord, VisualRow } from "./archive";
 
 export type { VisualRow };
 
@@ -10,27 +10,12 @@ export type RelatedGroup = {
 
 const CAP = 12;
 
-function asVisual(hit: SearchHit): VisualRow {
-  return {
-    id: hit.id,
-    t: hit.title,
-    y: hit.year,
-    m: hit.domain.toLowerCase(),
-    w: hit.work_slug ?? null,
-    i: hit.img,
-    src: hit.source_name,
-  };
-}
-
-export function relatedGroups(
-  rec: PackedRecord,
-  visual: VisualRow[],
-  index: SearchHit[] | null,
-): RelatedGroup[] {
+export function relatedGroups(rec: PackedRecord, visual: VisualRow[]): RelatedGroup[] {
   const used = new Set<string>([rec.id]);
   const medium = rec.domain.toLowerCase();
   const work = rec.work_slug ?? null;
   const year = rec.year;
+  const byId = new Map(visual.map((v) => [v.id, v]));
 
   const take = (rows: VisualRow[]) => {
     const out: VisualRow[] = [];
@@ -48,14 +33,12 @@ export function relatedGroups(
     : [];
 
   const documented: VisualRow[] = [];
-  if (index) {
-    for (const id of rec.related_records) {
-      if (used.has(id) || documented.length >= CAP) continue;
-      const hit = index.find((h) => h.id === id);
-      if (!hit) continue;
-      used.add(id);
-      documented.push(asVisual(hit));
-    }
+  for (const id of rec.related_records) {
+    if (used.has(id) || documented.length >= CAP) continue;
+    const row = byId.get(id);
+    if (!row) continue;
+    used.add(id);
+    documented.push(row);
   }
 
   const sameWork = work ? take(visual.filter((v) => v.w === work && v.i)) : [];

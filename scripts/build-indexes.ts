@@ -578,28 +578,7 @@ writeFileSync(
   }),
 );
 
-const slim = records.map((r) => ({
-  id: r.id,
-  title: r.title,
-  year: yearOf(r),
-  date: r.date,
-  era: r.era,
-  project: r.project,
-  domain: r.domain,
-  type: r.type,
-  subtype: r.subtype,
-  status: r.status,
-  status_source_term: r.status_source_term,
-  people: r.people ?? [],
-  names: (r.people ?? []).flatMap((p) => (typeof p === "string" ? splitPeople(p) : [])),
-  source_name: r.source?.name ?? null,
-  source_url: r.source?.url ?? null,
-  img: firstImg(r),
-  desc: (r.description ?? "").slice(0, 220),
-  confidence: r.confidence,
-  work_slug: workSlugById.get(r.id) ?? null,
-}));
-writeFileSync(join(root, "public/search-index.json"), JSON.stringify(slim));
+/* search-index.json retired in Phase 5; Search uses idx/visual + idx/text. */
 
 /* -------------------------------------------------------------------------- */
 /* Shards + new idx                                                            */
@@ -817,7 +796,7 @@ console.log(
       domains: Object.keys(domains).length,
       works: worksIndex.map((w) => [w.slug, w.count, w.image_count]),
       projects_indexed: Object.keys(projects).filter((k) => projects[k].count >= 20).length,
-      search_bytes: JSON.stringify(slim).length,
+      search_bytes: 0,
       shards: shards.size,
       image_records: imageTotal,
       image_mapped: imageMapped,
