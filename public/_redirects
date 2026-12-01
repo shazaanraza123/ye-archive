@@ -8,4 +8,6 @@
 /unrealized /archive?s=unrealized 301
 /people /archive 301
 /people/:p /archive?p=:p 301
+/connections /thread/glow-in-the-dark 301
+/era/yeezus /work/yeezus 301
 /* /index.html 200

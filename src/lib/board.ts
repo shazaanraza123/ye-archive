@@ -34,3 +34,13 @@ export function toggleBoardId(ids: string[], id: string): { ids: string[]; added
   if (ids.length >= BOARD_CAP) return { ids, added: false };
   return { ids: [...ids, id], added: true };
 }
+
+export function addBoardIds(ids: string[], incoming: string[]): string[] {
+  const next = [...ids];
+  for (const id of incoming) {
+    if (next.includes(id)) continue;
+    if (next.length >= BOARD_CAP) break;
+    next.push(id);
+  }
+  return next;
+}

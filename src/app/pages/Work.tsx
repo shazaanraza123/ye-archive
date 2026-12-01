@@ -1,42 +1,78 @@
-import { Link } from "react-router";
-import { useJson } from "../useArchive";
-import type { WorkIndex } from "@/lib/archive";
-
-type ProjectRow = WorkIndex & { project?: string };
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { loadVisualIndex, loadWorksIndex, type VisualRow, type WorkSummary } from "@/lib/archive";
+import { asTile, formatYears, sortWorks } from "@/lib/work";
+import { Tile } from "../components/Tile";
 
 export function WorkIndexPage() {
-  const data = useJson<{ works: WorkIndex[]; projects: ProjectRow[] }>("/index/projects.json");
-  const works = data?.works ?? [];
-  const extras = (data?.projects ?? []).filter((p) => !works.some((w) => w.slug === p.slug));
+  const [params, setParams] = useSearchParams();
+  const sort = params.get("sort") === "size" ? "size" : "chrono";
+  const [works, setWorks] = useState<WorkSummary[] | null>(null);
+  const [visual, setVisual] = useState<VisualRow[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadWorksIndex().then((rows) => {
+      if (alive) setWorks(rows);
+    });
+    loadVisualIndex().then((rows) => {
+      if (alive) setVisual(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ordered = useMemo(() => sortWorks(works ?? [], sort), [works, sort]);
+  const byId = useMemo(() => new Map((visual ?? []).map((v) => [v.id, v])), [visual]);
+
+  function setSort(next: "chrono" | "size") {
+    const sp = new URLSearchParams(params);
+    if (next === "chrono") sp.delete("sort");
+    else sp.set("sort", "size");
+    setParams(sp, { replace: true });
+  }
 
   return (
-    <main className="mediums fade-in">
-      <h1 className="mediums__h">WORK</h1>
-      <p className="meta" style={{ maxWidth: 560, marginBottom: 40 }}>
-        Named bodies of work as the records group them — project and era fields, or a title
-        the source itself uses. Relationships are not invented.
-      </p>
-      {works.map((w) => (
-        <Link key={w.slug} to={`/work/${w.slug}`}>
-          {w.label}
-          <span className="meta"> {w.count.toLocaleString()}</span>
-        </Link>
-      ))}
-      {extras.length ? (
-        <section style={{ marginTop: 72 }}>
-          <h2 className="meta meta-ink" style={{ marginBottom: 18 }}>
-            Other named projects in the index
-          </h2>
-          <div className="work__extras">
-            {extras.map((p) => (
-              <Link key={p.slug} to={`/work/${p.slug}`} className="work__extra">
-                {p.label ?? p.project}
-                <span className="meta"> {p.count.toLocaleString()}</span>
+    <main className="work-index">
+      <header className="work-index__head">
+        <h1 className="work-index__h">Work</h1>
+        <div className="work-index__sort" role="group" aria-label="Sort works">
+          <button type="button" className={sort === "chrono" ? "is-on" : ""} onClick={() => setSort("chrono")}>
+            Chronological
+          </button>
+          <button type="button" className={sort === "size" ? "is-on" : ""} onClick={() => setSort("size")}>
+            Size
+          </button>
+        </div>
+      </header>
+      {!works ? (
+        <p className="meta" style={{ padding: "16px" }}>
+          Loading…
+        </p>
+      ) : (
+        <section className="work-index__grid" aria-label="Works">
+          {ordered.map((w) => {
+            const coverId = w.covers?.[0];
+            const cover = coverId ? byId.get(coverId) : undefined;
+            const years = formatYears(w.years);
+            return (
+              <Link key={w.slug} to={`/work/${w.slug}`} className="work-index__card">
+                {cover ? (
+                  <Tile tile={asTile(cover)} to={false} />
+                ) : (
+                  <span className="work-index__blank" aria-hidden="true" />
+                )}
+                <span className="work-index__name">{w.name}</span>
+                <span className="meta">
+                  {years}
+                  {w.count != null ? ` · ${w.count.toLocaleString()}` : ""}
+                </span>
               </Link>
-            ))}
-          </div>
+            );
+          })}
         </section>
-      ) : null}
+      )}
     </main>
   );
 }
