@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Suspense, useEffect } from "react";
+import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { BoardProvider } from "./board-context";
 import { ArchiveNav } from "./components/ArchiveNav";
 import { SearchOverlay } from "./components/SearchOverlay";
@@ -32,8 +32,15 @@ export function ArchiveShell() {
   return (
     <BoardProvider>
       <div className="ye">
+        <ScrollRestoration
+          getKey={(location) =>
+            location.pathname === "/archive" ? `ye-arch:${location.search}` : location.pathname + location.search
+          }
+        />
         <ArchiveNav />
-        <Outlet />
+        <Suspense fallback={<p className="meta" style={{ padding: 16 }}>Loading…</p>}>
+          <Outlet />
+        </Suspense>
         {searchOpen ? <SearchOverlay /> : null}
       </div>
     </BoardProvider>

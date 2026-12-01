@@ -1,0 +1,11 @@
+/time /archive?mode=index 301
+/year/:y /archive?y=:y 301
+/medium /archive 301
+/medium/:m /archive?m=:m 301
+/medium/:m/:type /archive?m=:m 301
+/music /archive?m=music 301
+/fashion/* /archive?m=fashion 301
+/unrealized /archive?s=unrealized 301
+/people /archive 301
+/people/:p /archive?p=:p 301
+/* /index.html 200

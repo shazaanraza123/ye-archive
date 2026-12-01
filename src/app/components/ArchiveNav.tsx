@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { MEDIUMS, NAV, NAV_SHORTCUTS } from "@/lib/archive";
+import { readLastArchiveHref } from "@/lib/archive-query";
 import { useBoard } from "../board-context";
 
 function isOn(to: string, pathname: string) {
@@ -25,10 +26,12 @@ export function ArchiveNav() {
   const board = useBoard();
   const searchOn = loc.pathname === "/search";
   const [sheet, setSheet] = useState(false);
+  const [archiveTo, setArchiveTo] = useState("/archive");
 
   useEffect(() => {
     setSheet(false);
-  }, [loc.pathname]);
+    setArchiveTo(readLastArchiveHref());
+  }, [loc.pathname, loc.search]);
 
   useEffect(() => {
     if (!sheet) return;
@@ -51,7 +54,7 @@ export function ArchiveNav() {
         {NAV.map((item) => (
           <NavLink
             key={item.label}
-            to={item.to}
+            to={item.label === "Archive" ? archiveTo : item.to}
             className={() => (isOn(item.to, loc.pathname) ? "is-on" : "")}
           >
             {item.label === "Board" ? boardLabel : item.label}
@@ -84,7 +87,11 @@ export function ArchiveNav() {
           </div>
           <nav className="ye-sheet__nav">
             {NAV.map((item) => (
-              <NavLink key={item.label} to={item.to} className={() => (isOn(item.to, loc.pathname) ? "is-on" : "")}>
+              <NavLink
+                key={item.label}
+                to={item.label === "Archive" ? archiveTo : item.to}
+                className={() => (isOn(item.to, loc.pathname) ? "is-on" : "")}
+              >
                 {item.label === "Board" ? boardLabel : item.label}
               </NavLink>
             ))}
