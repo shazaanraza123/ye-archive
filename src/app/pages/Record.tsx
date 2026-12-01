@@ -5,13 +5,11 @@ import {
   dash,
   displayDate,
   loadRecord,
-  loadSearchIndex,
   loadVisualIndex,
   loadWorksIndex,
   slugify,
   statusKind,
   type PackedRecord,
-  type SearchHit,
   type VisualRow,
   type WorkSummary,
 } from "@/lib/archive";
@@ -25,7 +23,6 @@ export function RecordPage() {
   const board = useBoard();
   const [found, setFound] = useState<PackedRecord | null>(null);
   const [missing, setMissing] = useState(false);
-  const [index, setIndex] = useState<SearchHit[] | null>(null);
   const [visual, setVisual] = useState<VisualRow[] | null>(null);
   const [works, setWorks] = useState<WorkSummary[] | null>(null);
   const [view, setView] = useState(0);
@@ -49,9 +46,6 @@ export function RecordPage() {
 
   useEffect(() => {
     let alive = true;
-    loadSearchIndex().then((rows) => {
-      if (alive) setIndex(rows);
-    });
     loadVisualIndex().then((rows) => {
       if (alive) setVisual(rows);
     });
@@ -70,8 +64,8 @@ export function RecordPage() {
 
   const related: RelatedGroup[] = useMemo(() => {
     if (!found || !visual) return [];
-    return relatedGroups(found, visual, index);
-  }, [found, visual, index]);
+    return relatedGroups(found, visual);
+  }, [found, visual]);
 
   if (missing) {
     return (

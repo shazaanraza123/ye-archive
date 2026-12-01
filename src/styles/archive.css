@@ -1021,7 +1021,8 @@
   .record-v2,
   .work-page,
   .work-index,
-  .thread-page {
+  .thread-page,
+  .board-page {
     padding-left: 0;
     padding-right: 0;
   }
@@ -1440,8 +1441,14 @@
   padding: 10px 14px;
 }
 
-.ye-toast a {
+.ye-toast a,
+.ye-toast button {
   color: var(--paper);
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 
 @media (min-width: 640px) {
@@ -1965,4 +1972,160 @@
   .thread-graph .graph__node .meta {
     display: none;
   }
+
+  .search__row {
+    grid-template-columns: minmax(0, 1fr) 48px;
+  }
+
+  .search__row .meta:nth-child(3) {
+    display: none;
+  }
+
+  .search__suggest-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* BOARD / SEARCH */
+.board-page {
+  padding-bottom: 80px;
+}
+
+.board-page__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px;
+}
+
+.board-page__actions {
+  display: flex;
+  gap: 16px;
+}
+
+.board-page__actions button,
+.board-page__rm {
+  font-family: var(--font-meta);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+}
+
+.board-page__banner {
+  padding: 0 16px 16px;
+}
+
+.board-page__empty {
+  padding: 8px 0 40px;
+}
+
+.board-page__empty .meta {
+  padding: 0 16px;
+}
+
+.board-page__item {
+  position: relative;
+}
+
+.board-page__item.is-drag {
+  opacity: 0.55;
+}
+
+.board-page__rm {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  background: var(--paper);
+  padding: 4px 6px;
+}
+
+.search__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  margin: 20px 0 8px;
+}
+
+.search__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.search__chips button {
+  font-family: var(--font-meta);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: none;
+  padding: 0;
+}
+
+.search__chips button.is-on {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.search__year {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-family: var(--font-meta);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.search__year select {
+  font: inherit;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 4px 6px;
+}
+
+.search__suggest,
+.search__block {
+  margin-top: 36px;
+}
+
+.search__suggest-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  margin-top: 16px;
+}
+
+.search__suggest-name {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.search__rows {
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+}
+
+.search__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 80px;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--rule);
+  color: inherit;
+}
+
+.search__row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
 }

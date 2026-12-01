@@ -44,3 +44,20 @@ export function addBoardIds(ids: string[], incoming: string[]): string[] {
   }
   return next;
 }
+
+export function moveBoardId(ids: string[], from: number, to: number): string[] {
+  if (from === to || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return ids;
+  const next = [...ids];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+export function parseShareIds(raw: string | null): string[] {
+  if (!raw) return [];
+  return [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, BOARD_CAP);
+}
+
+export function sharePath(ids: string[]): string {
+  return `/board?ids=${ids.slice(0, BOARD_CAP).join(",")}`;
+}
