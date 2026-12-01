@@ -120,15 +120,15 @@ export const GLOW_ID = "yetracker-3b678731de5e1b3a";
 export const FASHION_ID = "yzylibrary-c5ad330858772531";
 
 export const MEDIUMS = [
-  { slug: "music", domain: "MUSIC", entry: "/music" },
-  { slug: "fashion", domain: "FASHION", entry: "/fashion/regular-fit-ls-tee-h03" },
-  { slug: "performance", domain: "PERFORMANCE", entry: "/medium/performance" },
-  { slug: "film", domain: "FILM", entry: "/medium/film" },
-  { slug: "design", domain: "DESIGN", entry: "/era/yeezus" },
-  { slug: "photography", domain: "PHOTOGRAPHY", entry: "/medium/photography" },
-  { slug: "objects", domain: "OBJECTS", entry: "/medium/objects" },
-  { slug: "ephemera", domain: "EPHEMERA", entry: "/medium/ephemera" },
-  { slug: "writing", domain: "WRITING", entry: "/medium/writing" },
+  { slug: "music", domain: "MUSIC", entry: "/archive?m=music" },
+  { slug: "fashion", domain: "FASHION", entry: "/archive?m=fashion" },
+  { slug: "performance", domain: "PERFORMANCE", entry: "/archive?m=performance" },
+  { slug: "film", domain: "FILM", entry: "/archive?m=film" },
+  { slug: "design", domain: "DESIGN", entry: "/archive?m=design" },
+  { slug: "photography", domain: "PHOTOGRAPHY", entry: "/archive?m=photography" },
+  { slug: "objects", domain: "OBJECTS", entry: "/archive?m=objects" },
+  { slug: "ephemera", domain: "EPHEMERA", entry: "/archive?m=ephemera" },
+  { slug: "writing", domain: "WRITING", entry: "/archive?m=writing" },
 ] as const;
 
 export const UNREALIZED_STATUSES = [
@@ -262,6 +262,7 @@ export type PersonIndex = {
   years: string[];
   aliases?: string[];
   original_fields?: string[];
+  record_ids?: string[];
 };
 
 export function slugify(input: string): string {
@@ -423,8 +424,8 @@ export const NAV = [
 ] as const;
 
 export const NAV_SHORTCUTS = [
-  { label: "Medium", to: "/medium" },
-  { label: "Unrealized", to: "/unrealized" },
+  { label: "Medium", to: "/archive" },
+  { label: "Unrealized", to: "/archive?s=unrealized" },
 ] as const;
 
 export const PAGE_SIZE = 40;

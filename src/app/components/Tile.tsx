@@ -98,6 +98,7 @@ export function Tile({ tile, sizes = 400, labeled = false, eager = false, to }: 
   return (
     <Link
       to={href}
+      id={`rec-${tile.id}`}
       className={className}
       style={tile.bg ? { background: tile.bg } : undefined}
       aria-label={alt}

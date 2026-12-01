@@ -1,26 +1,34 @@
-import { createBrowserRouter, Navigate, Outlet } from "react-router";
+import { lazy } from "react";
+import { createBrowserRouter, Navigate, Outlet, useParams } from "react-router";
 import { ArchiveShell } from "./ArchiveShell";
 import { Home } from "./pages/Home";
 import { BoardPage } from "./pages/Board";
 import { ThreadPage } from "./pages/Thread";
-import { ArchiveField } from "./pages/ArchiveField";
 import { EraYeezus } from "./pages/EraYeezus";
 import { RecordPage } from "./pages/Record";
-import { Music } from "./pages/Music";
-import { Fashion } from "./pages/Fashion";
-import { Unrealized } from "./pages/Unrealized";
 import { Connections } from "./pages/Connections";
-import { People } from "./pages/People";
-import { Person } from "./pages/Person";
-import { Medium } from "./pages/Medium";
-import { MediumSlug } from "./pages/MediumSlug";
-import { Time } from "./pages/Time";
-import { Year } from "./pages/Year";
 import { WorkIndexPage } from "./pages/Work";
 import { WorkSlug } from "./pages/WorkSlug";
 
+const ArchivePage = lazy(() => import("./pages/Archive").then((m) => ({ default: m.ArchivePage })));
+
 function Root() {
   return <Outlet />;
+}
+
+function YearRedirect() {
+  const { year = "" } = useParams();
+  return <Navigate to={`/archive?y=${encodeURIComponent(year)}`} replace />;
+}
+
+function MediumRedirect() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/archive?m=${encodeURIComponent(slug)}`} replace />;
+}
+
+function PersonRedirect() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/archive?p=${encodeURIComponent(slug)}`} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -31,21 +39,21 @@ export const router = createBrowserRouter([
       { index: true, Component: Home },
       { path: "board", Component: BoardPage },
       { path: "thread/:slug", Component: ThreadPage },
-      { path: "archive", Component: ArchiveField },
+      { path: "archive", Component: ArchivePage },
       { path: "era/yeezus", Component: EraYeezus },
       { path: "record", element: <Navigate to="/record/yetracker-3b678731de5e1b3a" replace /> },
       { path: "record/:id", Component: RecordPage },
-      { path: "music", Component: Music },
-      { path: "fashion/regular-fit-ls-tee-h03", Component: Fashion },
-      { path: "unrealized", Component: Unrealized },
+      { path: "music", element: <Navigate to="/archive?m=music" replace /> },
+      { path: "fashion/*", element: <Navigate to="/archive?m=fashion" replace /> },
+      { path: "unrealized", element: <Navigate to="/archive?s=unrealized" replace /> },
       { path: "connections", Component: Connections },
-      { path: "people", Component: People },
-      { path: "people/:slug", Component: Person },
-      { path: "medium", Component: Medium },
-      { path: "medium/:slug", Component: MediumSlug },
-      { path: "medium/:slug/:type", Component: MediumSlug },
-      { path: "time", Component: Time },
-      { path: "year/:year", Component: Year },
+      { path: "people", element: <Navigate to="/archive" replace /> },
+      { path: "people/:slug", Component: PersonRedirect },
+      { path: "medium", element: <Navigate to="/archive" replace /> },
+      { path: "medium/:slug", Component: MediumRedirect },
+      { path: "medium/:slug/:type", Component: MediumRedirect },
+      { path: "time", element: <Navigate to="/archive?mode=index" replace /> },
+      { path: "year/:year", Component: YearRedirect },
       { path: "work", Component: WorkIndexPage },
       { path: "work/:slug", Component: WorkSlug },
       { path: "search", Component: Root },

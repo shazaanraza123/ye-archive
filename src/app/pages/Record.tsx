@@ -161,7 +161,7 @@ export function RecordPage() {
             <>
               <dt className="record__k">Year</dt>
               <dd className="record__v">
-                <Link to={`/year/${found.year}`}>{found.year}</Link>
+                <Link to={`/archive?y=${found.year}`}>{found.year}</Link>
               </dd>
             </>
           ) : null}
@@ -177,7 +177,7 @@ export function RecordPage() {
             <>
               <dt className="record__k">Medium</dt>
               <dd className="record__v">
-                <Link to={`/medium/${found.domain.toLowerCase()}`}>{found.domain}</Link>
+                <Link to={`/archive?m=${found.domain.toLowerCase()}`}>{found.domain}</Link>
                 {found.type ? ` / ${found.type}` : ""}
               </dd>
             </>
@@ -186,7 +186,7 @@ export function RecordPage() {
             <>
               <dt className="record__k">Status</dt>
               <dd className="record__v">
-                {found.status}
+                <Link to={`/archive?s=${encodeURIComponent(found.status)}`}>{found.status}</Link>
                 {found.status_source_term ? ` · ${found.status_source_term}` : ""}
               </dd>
             </>
@@ -200,7 +200,7 @@ export function RecordPage() {
                   return (
                     <span key={`${p}-${i}`}>
                       {i ? " · " : null}
-                      {compound ? p : <Link to={`/people/${slugify(p)}`}>{p}</Link>}
+                      {compound ? p : <Link to={`/archive?p=${slugify(p)}`}>{p}</Link>}
                     </span>
                   );
                 })}
