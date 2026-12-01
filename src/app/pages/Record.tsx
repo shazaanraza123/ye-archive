@@ -8,7 +8,6 @@ import {
   loadVisualIndex,
   loadWorksIndex,
   slugify,
-  statusKind,
   type PackedRecord,
   type VisualRow,
   type WorkSummary,
@@ -87,7 +86,6 @@ export function RecordPage() {
   const src = current
     ? imgUrl(current.hash ?? "", 1200, current.local_path)
     : null;
-  const unconfirmed = statusKind(found.status) === "unconfirmed";
   const saved = board.has(found.id);
   const people = found.people.filter(Boolean);
   const workDef = found.work_slug ? works?.find((w) => w.slug === found.work_slug) : undefined;
@@ -103,9 +101,21 @@ export function RecordPage() {
     <main key={found.id} className={`record-v2${zoom ? " is-zoom" : ""}`}>
       <div className="record-v2__media">
         {src ? (
-          <button type="button" className="record-v2__frame" onClick={() => setZoom((z) => !z)} aria-label="Zoom image">
-            <img src={src} alt={[found.title, found.year, found.domain].filter(Boolean).join(" · ")} />
-          </button>
+          <div className="record-v2__shot">
+            <button type="button" className="record-v2__frame" onClick={() => setZoom((z) => !z)} aria-label="Zoom image">
+              <img src={src} alt={[found.title, found.year, found.domain].filter(Boolean).join(" · ")} />
+            </button>
+            {found.source.name ? (
+              <a
+                className="record-v2__credit"
+                href={current?.source_page || found.source.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {found.source.name}
+              </a>
+            ) : null}
+          </div>
         ) : (
           <div className="record-v2__text" aria-hidden="true">
             {found.title}
@@ -136,7 +146,7 @@ export function RecordPage() {
         <p className="meta">
           {found.domain}
           {found.type ? ` · ${found.type}` : ""}
-          {unconfirmed ? ` · ${found.status}` : ""}
+          {found.status ? ` · ${found.status}` : ""}
         </p>
         <h1 className="record-v2__title">{found.title}</h1>
         <div className="record-v2__actions">

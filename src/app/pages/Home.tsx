@@ -63,7 +63,9 @@ export function Home() {
                 s.name
               )}
               {" · "}
-              <Link to={`/archive?src=${encodeURIComponent(s.name)}`}>{s.count.toLocaleString()}</Link>
+              <Link to={`/archive?src=${encodeURIComponent(s.name)}`}>
+                {s.count.toLocaleString()} records
+              </Link>
             </li>
           ))}
         </ul>
