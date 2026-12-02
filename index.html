@@ -4,6 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YE ARCHIVE — Digital Creative Archive</title>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/$/, "") || "/";
+        if (path === "/" && "__HOME_LCP_HASH__") {
+          var img = document.createElement("link");
+          img.rel = "preload";
+          img.as = "image";
+          img.href = "/t/400/__HOME_LCP_HASH__.webp";
+          img.setAttribute("fetchpriority", "high");
+          document.head.appendChild(img);
+        }
+        var match = location.pathname.match(/^\/work\/([^/]+)\/?$/);
+        if (!match) return;
+        var link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "fetch";
+        link.href = "/idx/w/" + match[1] + ".json";
+        link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+      })();
+    </script>
     <meta
       name="description"
       content="A connected digital archive of Ye’s documented creative work."

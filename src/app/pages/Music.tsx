@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { figmaScreen } from "@/lib/archive";
+import { figmaScreen } from "@/lib/curated";
 import { LazyImg } from "../components/LazyImg";
 
 export function Music() {

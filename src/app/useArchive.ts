@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadJson, loadSearchIndex, type SearchHit } from "@/lib/archive";
+import { loadJson, loadSearchIndex, loadVisualIndex, type SearchHit, type VisualRow } from "@/lib/archive";
 
 export function useSearchIndex() {
   const [index, setIndex] = useState<SearchHit[] | null>(null);
@@ -20,6 +20,22 @@ export function useSearchIndex() {
   }, []);
 
   return { index, error };
+}
+
+export function useVisualIndex() {
+  const [rows, setRows] = useState<VisualRow[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadVisualIndex().then((data) => {
+      if (alive) setRows(data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return rows;
 }
 
 export function useJson<T>(url: string) {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { GLOW_ID, curated, figmaScreen } from "@/lib/archive";
+import { GLOW_ID } from "@/lib/archive";
+import { curated, figmaScreen } from "@/lib/curated";
 import { LazyImg } from "../components/LazyImg";
 import { Provenance } from "../components/Meta";
 

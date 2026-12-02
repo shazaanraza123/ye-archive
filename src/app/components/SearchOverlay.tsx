@@ -1,159 +1,135 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { matchHit, uniqueSorted, type SearchHit } from "@/lib/archive";
-import { useSearchIndex } from "../useArchive";
-import { LazyImg } from "./LazyImg";
-import { Provenance } from "./Meta";
+import homeRowsJson from "../../data/home-rows.json";
+import { loadSearchIndex, loadVisualIndex, matchHit, type HomeRows, type SearchHit, type VisualRow } from "@/lib/archive";
+import { Tile } from "./Tile";
+import { TileGrid } from "./TileGrid";
 
-const PER_GROUP = 24;
+const home = homeRowsJson as HomeRows;
 
 export function SearchOverlay() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
-  const [draft, setDraft] = useState(q);
-  const [domain, setDomain] = useState("");
-  const [year, setYear] = useState("");
-  const [status, setStatus] = useState("");
-  const { index, error } = useSearchIndex();
+  const [visual, setVisual] = useState<VisualRow[] | null>(null);
+  const [index, setIndex] = useState<SearchHit[] | null>(null);
+  const ready = q.trim().length >= 2;
 
   useEffect(() => {
-    setDraft(q);
-  }, [q]);
-
-  const liveQ = draft.trim().length >= 2 ? draft.trim() : q.trim();
-
-  const hits = useMemo(() => {
-    if (!index || !liveQ) return [];
-    return index.filter((row) => matchHit(row, liveQ));
-  }, [index, liveQ]);
-
-  const filtered = useMemo(() => {
-    return hits.filter((h) => {
-      if (domain && h.domain !== domain) return false;
-      if (year && h.year !== year) return false;
-      if (status && h.status !== status) return false;
-      return true;
+    if (!ready) return;
+    let alive = true;
+    loadVisualIndex().then((rows) => {
+      if (alive) setVisual(rows);
     });
-  }, [hits, domain, year, status]);
+    loadSearchIndex()
+      .then((rows) => {
+        if (alive) setIndex(rows);
+      })
+      .catch(() => {
+        if (alive) setIndex([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
+
+  const imageHits = useMemo(() => {
+    if (!visual || !ready) return [];
+    const needle = q.trim().toLowerCase();
+    return visual
+      .filter((row) => `${row.t} ${row.y ?? ""} ${row.m} ${row.w ?? ""}`.toLowerCase().includes(needle))
+      .slice(0, 24);
+  }, [visual, q, ready]);
 
   const groups = useMemo(() => {
+    if (!index || !ready) return [];
+    const shown = new Set(imageHits.map((row) => row.id));
+    const hits = index.filter((row) => !shown.has(row.id) && matchHit(row, q));
     const map = new Map<string, SearchHit[]>();
-    for (const hit of filtered) {
+    for (const hit of hits) {
       const key = hit.domain || "UNCLASSIFIED";
       const list = map.get(key) ?? [];
-      if (list.length < PER_GROUP + 1) list.push(hit);
+      if (list.length < 8) list.push(hit);
       map.set(key, list);
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [filtered]);
+  }, [index, q, ready, imageHits]);
 
-  const domains = uniqueSorted(hits.map((h) => h.domain));
-  const years = uniqueSorted(hits.map((h) => h.year));
-  const statuses = uniqueSorted(hits.map((h) => h.status));
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setDomain("");
-    setYear("");
-    setStatus("");
-    setParams(draft.trim() ? { q: draft.trim() } : {});
-  }
+  const covers = (home.covers ?? []).filter((cover) => cover.hash && cover.kind).slice(0, 6);
 
   return (
-    <div className="search fade-in" role="dialog" aria-label="Search the archive">
-      <button type="button" className="search__close" onClick={() => nav(-1)}>
-        Close
+    <div className="search" role="dialog" aria-label="Search">
+      <button type="button" className="label search__close" onClick={() => nav(-1)}>
+        CLOSE
       </button>
-      <h1 className="search__h">SEARCH THE ARCHIVE</h1>
-      <form onSubmit={onSubmit}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+      >
         <input
           type="search"
-          value={draft}
+          value={q}
           autoFocus
-          placeholder="Title, year, era, project, domain, type, subtype, people, status, description"
-          onChange={(e) => setDraft(e.target.value)}
-          aria-label="Search query"
+          placeholder="SEARCH"
+          aria-label="Search"
+          onChange={(e) => {
+            const next = e.target.value;
+            setParams(next.trim() ? { q: next } : {}, { replace: true });
+          }}
         />
       </form>
-      <p className="meta" style={{ marginTop: 16 }}>
-        Local index · {index ? `${index.length.toLocaleString()} records` : "loading"}
-        {liveQ ? ` · ${filtered.length.toLocaleString()} match` : " · type at least two letters"} · grouped by
-        medium · never more than {PER_GROUP} rows per domain
-      </p>
-      {liveQ && hits.length ? (
-        <div className="browse__bar" style={{ marginTop: 28 }}>
-          <label className="browse__f">
-            <span>Domain</span>
-            <select value={domain} onChange={(e) => setDomain(e.target.value)}>
-              <option value="">All</option>
-              {domains.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
+      {!ready ? (
+        <div className="search__block">
+          <p className="label label--ink">WORKS</p>
+          <div style={{ marginTop: 12 }}>
+            <TileGrid>
+              {covers.map((cover, i) => (
+                <Tile
+                  key={cover.slug}
+                  id={cover.slug}
+                  title={cover.label}
+                  sub={cover.years}
+                  hash={cover.hash ?? undefined}
+                  kind={cover.kind ?? "photo"}
+                  to={`/work/${cover.slug}`}
+                  year={cover.year}
+                  priority={i < 4}
+                />
               ))}
-            </select>
-          </label>
-          <label className="browse__f">
-            <span>Year</span>
-            <select value={year} onChange={(e) => setYear(e.target.value)}>
-              <option value="">All</option>
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="browse__f">
-            <span>Status</span>
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">All</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+            </TileGrid>
+          </div>
         </div>
-      ) : null}
-      {error ? <p className="meta">{error}</p> : null}
-      <div className="search__groups">
-        {liveQ && groups.length === 0 && index ? (
-          <p className="meta">No records match this query.</p>
-        ) : null}
-        {groups.map(([gDomain, rows]) => {
-          const extra = rows.length > PER_GROUP;
-          const shown = extra ? rows.slice(0, PER_GROUP) : rows;
-          return (
-            <section key={gDomain} className="search__group">
-              <h2 className="meta meta-ink">{gDomain}</h2>
-              <div className="search__hits">
-                {shown.map((hit) => (
-                  <Link key={hit.id} to={`/record/${hit.id}`} className="search__hit">
-                    <LazyImg src={hit.img} alt="" />
-                    <div>
-                      <div>{hit.title}</div>
-                      <Provenance
-                        source={hit.source_name}
-                        url={hit.source_url}
-                        date={hit.date ?? hit.year}
-                        status={hit.status}
-                        statusTerm={hit.status_source_term}
-                      />
-                    </div>
-                    <div className="meta">{hit.year ?? "—"}</div>
-                  </Link>
+      ) : (
+        <>
+          {!visual ? <p className="label search__block">LOADING</p> : null}
+          {imageHits.length ? (
+            <div className="search__block">
+              <TileGrid>
+                {imageHits.map((row, i) => (
+                  <Tile key={row.id} id={row.id} title={row.t} year={row.y} sub={row.m} hash={row.h} kind={row.k} priority={i < 4} />
                 ))}
-                {extra ? (
-                  <div className="search__more">Further hits exist. Narrow the query.</div>
-                ) : null}
-              </div>
+              </TileGrid>
+            </div>
+          ) : null}
+          {visual && !imageHits.length && groups.length === 0 ? <p className="label search__block">NO RESULTS</p> : null}
+          {groups.map(([medium, rows]) => (
+            <section key={medium} className="search__block">
+              <h2 className="label label--ink">{medium}</h2>
+              {rows.map((hit) => (
+                <Link key={hit.id} to={`/record/${hit.id}`} className="list-row list-row--plain">
+                  <span className="label list-row__text">
+                    {hit.title} · {hit.year ?? "—"} · {hit.status}
+                  </span>
+                </Link>
+              ))}
+              <Link className="label search__see" to={`/archive?q=${encodeURIComponent(q.trim())}`}>
+                SEE ALL
+              </Link>
             </section>
-          );
-        })}
-      </div>
+          ))}
+        </>
+      )}
     </div>
   );
 }

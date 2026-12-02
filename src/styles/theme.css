@@ -1,28 +1,29 @@
 :root {
-  --paper: #f3efe8;
-  --ink: #111110;
-  --mute: #7a7872;
-  --rule: rgba(17, 17, 16, 0.22);
-  --rule-soft: rgba(17, 17, 16, 0.1);
-  --font-display: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-meta: "DM Mono", ui-monospace, monospace;
-  --nav-h: 42px;
-  --radius: 0px;
+  --page: #ffffff;
+  --tile: #f4f4f2;
+  --ink: #111111;
+  --gray: #8c8c8c;
+  --gray-2: #bdbdbd;
+  --rule: #e6e6e6;
+  --font: "DM Mono", ui-monospace, monospace;
+  --font-title: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --nav-h: 48px;
 }
 
 html,
 body,
 #root {
   min-height: 100%;
-  background: var(--paper);
+  background: var(--page);
   color: var(--ink);
 }
 
 body {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.6;
   font-weight: 400;
-  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -35,7 +36,6 @@ body {
 img {
   display: block;
   max-width: 100%;
-  height: auto;
 }
 
 a {
@@ -53,7 +53,11 @@ input {
   border-radius: 0;
 }
 
+button {
+  cursor: pointer;
+}
+
 ::selection {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--page);
 }

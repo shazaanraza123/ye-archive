@@ -1,0 +1,64 @@
+---
+description: YE ARCHIVE visual design rules. Apply to every UI change.
+globs: src/**/*
+alwaysApply: true
+---
+
+# YE ARCHIVE design rules
+
+## Aesthetic
+Yeezy-minimal. White page, equal square tiles, product isolated on a flat light ground,
+tiny uppercase gray type, lots of white space. The work is the visual. Text is labels only.
+References: yeezyarchive.net (era rows, tile + caption), yzylibrary.com (restraint, mono type).
+Do NOT copy their fonts, icons, logos or sidebar styling.
+
+## Never
+- No font size above 20px anywhere except the record page title (max 20px too).
+- No paragraphs on browse pages (Home, Archive, Work, Medium, People, Search). Labels and counts only.
+- No shadows, gradients, rounded corners, blur, glassmorphism, scale-on-hover, parallax,
+  stagger animations, skeleton shimmer, emojis, icons from icon packs (except a plain search
+  glyph and a plain bookmark glyph drawn as inline SVG strokes).
+- No new npm dependencies without asking.
+- No color in the UI chrome. Color only comes from images.
+- Never show a broken or empty image frame. Records without images use the TextTile.
+- Never invent relationships or facts. Do not change record data.
+
+## Tokens (src/styles/theme.css)
+--page: #FFFFFF
+--tile: #F4F4F2
+--ink: #111111
+--gray: #8C8C8C      (captions, counts, secondary labels)
+--gray-2: #BDBDBD    (disabled, hairlines on white)
+--rule: #E6E6E6
+--font: "DM Mono", ui-monospace, monospace   (ALL UI text)
+--font-title: "Helvetica Neue", Helvetica, Arial, sans-serif  (record title + Work name only)
+
+## Type scale (only these)
+label: 10px / 1.4, uppercase, letter-spacing .08em, --font
+caption: 11px / 1.4, uppercase, letter-spacing .06em, --font, --gray, centered under tiles
+body: 13px / 1.6, --font, sentence case (record descriptions only, max 60ch)
+title: 20px / 1.15, --font-title, letter-spacing -0.01em (record title, Work name)
+
+## Layout
+- Page side padding: 16px mobile, 32px tablet, 48px desktop. Max content width 1600px, centered.
+- Tile grid: 2 cols < 640px, 3 cols < 1024px, 5 cols < 1600px, 6 cols >= 1600px.
+- Grid gap: 12px mobile, 24px desktop (column), 40px desktop (row, to fit captions).
+- Section spacing: 64px between era rows on desktop, 40px mobile.
+- Header height 48px. Hairline 1px --rule under header only.
+
+## Tiles
+- Square, background --tile, no border.
+- Product image (light background): object-fit contain, image box 80% of tile, centered,
+  mix-blend-mode: multiply so white backgrounds become the tile color.
+- Photo image (detailed background): object-fit cover, full bleed, no blend.
+- Caption below tile: one line, ellipsis, --gray caption style. Second line optional for year.
+- Hover (desktop only): caption turns --ink. Nothing else moves.
+- Image loads on --tile color. No spinner, no shimmer. Fade in 150ms opacity only.
+
+## Copy voice
+Uppercase labels, factual, short: "VIEW ALL", "2,463 ITEMS", "NO RESULTS". No marketing copy.
+Methodology / disclaimers live on /about only.
+
+## Code
+React + TypeScript + Tailwind 4 + existing archive.css. Reuse src/lib/archive.ts helpers.
+Shared UI goes in src/app/components/. Keep components small. Mobile first CSS.

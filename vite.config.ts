@@ -27,8 +27,27 @@ function serveFigmaExport(): Plugin {
   };
 }
 
+function preloadHomeLcp(): Plugin {
+  return {
+    name: "preload-home-lcp",
+    transformIndexHtml(html) {
+      try {
+        const home = JSON.parse(
+          fs.readFileSync(path.resolve(__dirname, "src/data/home-rows.json"), "utf8"),
+        ) as { selected?: { hash?: string; kind?: string }[]; rows?: { tiles?: { hash?: string; kind?: string }[] }[] };
+        const firstRow = home.rows?.[0]?.tiles ?? [];
+        const photo = firstRow.find((tile) => tile.kind === "photo" && tile.hash) ?? home.selected?.find((tile) => tile.hash);
+        if (!photo?.hash) return html.replaceAll("__HOME_LCP_HASH__", "");
+        return html.replaceAll("__HOME_LCP_HASH__", photo.hash);
+      } catch {
+        return html;
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serveFigmaExport()],
+  plugins: [react(), tailwindcss(), serveFigmaExport(), preloadHomeLcp()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

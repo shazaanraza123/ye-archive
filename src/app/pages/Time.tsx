@@ -1,28 +1,44 @@
-import { Link } from "react-router";
-import { useJson } from "../useArchive";
-import type { YearIndex } from "@/lib/archive";
+import type { VisualRow, YearIndex } from "@/lib/archive";
+import { useJson, useVisualIndex } from "../useArchive";
+import { TextTile } from "../components/TextTile";
+import { Tile } from "../components/Tile";
+import { TileGrid } from "../components/TileGrid";
+
+function coverFor(rows: VisualRow[], year: string): VisualRow | null {
+  const matches = rows.filter((row) => row.y === year).sort((a, b) => a.id.localeCompare(b.id));
+  return matches.find((row) => row.k === "cutout" || row.k === "light") ?? matches[0] ?? null;
+}
 
 export function Time() {
   const data = useJson<{ years: YearIndex[] }>("/index/years.json");
-  const years = (data?.years ?? []).filter((y) => /^\d{4}$/.test(y.year));
+  const visual = useVisualIndex();
+  const years = (data?.years ?? []).filter((row) => /^\d{4}$/.test(row.year));
 
   return (
-    <main className="time fade-in">
-      <h1 className="time__h">TIME</h1>
-      <p className="meta" style={{ maxWidth: 520, marginBottom: 48 }}>
-        Years as the records date them. Empty years are not invented. The field remains the
-        spatial entry; this index is chronological.
-      </p>
-      <div className="time__years">
-        {years.map((y) => (
-          <Link key={y.year} to={`/year/${y.year}`} className="time__year">
-            <span className="time__num">{y.year}</span>
-            <span className="meta">
-              {y.count.toLocaleString()} · {Object.keys(y.domains).join(" · ")}
-            </span>
-          </Link>
-        ))}
-      </div>
+    <main>
+      <p className="label page-label">TIME · {years.length}</p>
+      {!visual ? <p className="label">LOADING</p> : null}
+      <TileGrid>
+        {visual ? years.map((year, i) => {
+          const cover = coverFor(visual, year.year);
+          const caption = `${year.year} · ${year.count.toLocaleString("en-US")}`;
+          if (!cover) {
+            return <TextTile key={year.year} title={caption} to={`/archive?y=${year.year}`} />;
+          }
+          return (
+            <Tile
+              key={year.year}
+              id={cover.id}
+              title={caption}
+              hash={cover.h}
+              kind={cover.k}
+              year={year.year}
+              to={`/archive?y=${year.year}`}
+              priority={i < 4}
+            />
+          );
+        }) : null}
+      </TileGrid>
     </main>
   );
 }

@@ -1,79 +1,153 @@
-import { useCallback } from "react";
-import { Link, useParams } from "react-router";
-import { hitMatchesWork, slugify, type SearchHit, type WorkIndex } from "@/lib/archive";
-import { ArchiveBrowser, DisciplineLinks } from "../components/ArchiveBrowser";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { PAGE_SIZE, type VisualRow, type WorkIndex } from "@/lib/archive";
+import { yearSpan } from "@/lib/works";
 import { useJson } from "../useArchive";
+import { Tile } from "../components/Tile";
+import { TileGrid } from "../components/TileGrid";
+
+const MEDIUM_ORDER = [
+  "DESIGN",
+  "FASHION",
+  "MUSIC",
+  "PHOTOGRAPHY",
+  "PERFORMANCE",
+  "FILM",
+  "OBJECTS",
+  "EPHEMERA",
+  "WRITING",
+];
 
 type ProjectRow = WorkIndex & { project?: string | string[] };
 
-type ProjectsFile = {
-  works: WorkIndex[];
-  projects: ProjectRow[];
-};
-
-function matchesWork(h: SearchHit, work: ProjectRow, slug: string) {
-  if (work.era || work.titleIncludes || Array.isArray(work.project)) {
-    return hitMatchesWork(h, work);
-  }
-  if (typeof work.project === "string") return h.project === work.project;
-  return slugify(h.project ?? "") === slug;
-}
-
 export function WorkSlug() {
   const { slug = "" } = useParams();
-  const data = useJson<ProjectsFile>("/index/projects.json");
-
+  const [params, setParams] = useSearchParams();
+  const medium = params.get("m") ?? "";
+  const data = useJson<{ works: WorkIndex[]; projects: ProjectRow[] }>("/index/projects.json");
+  const [visual, setVisual] = useState<VisualRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setVisual(null);
+    fetch(`/idx/w/${encodeURIComponent(slug)}.json`, { credentials: "omit", mode: "cors" })
+      .then(async (res) => (res.ok ? ((await res.json()) as VisualRow[]) : []))
+      .then((rows) => {
+        if (alive) setVisual(rows);
+      })
+      .catch(() => {
+        if (alive) setVisual([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [slug]);
   const work =
-    data?.works.find((w) => w.slug === slug) ??
-    data?.projects.find((p) => p.slug === slug) ??
-    null;
+    data?.works.find((item) => item.slug === slug) ?? data?.projects.find((item) => item.slug === slug) ?? null;
 
-  const match = useCallback(
-    (h: SearchHit) => (work ? matchesWork(h, work, slug) : false),
-    [work, slug],
-  );
+  const tiles = useMemo(() => {
+    const rows = (visual ?? []).filter((row) => row.w === slug && (!medium || row.m === medium));
+    return rows.sort((a, b) => (a.y ?? "9999").localeCompare(b.y ?? "9999") || a.t.localeCompare(b.t));
+  }, [visual, slug, medium]);
+
+  const [count, setCount] = useState(PAGE_SIZE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setCount(PAGE_SIZE);
+  }, [slug, medium]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || tiles.length === 0 || count >= tiles.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setCount((n) => n + PAGE_SIZE);
+      },
+      { rootMargin: "800px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [slug, medium, tiles.length, count]);
 
   if (data && !work) {
     return (
-      <main className="year fade-in">
-        <p className="meta">No project in the index uses that name.</p>
-        <Link to="/work" className="meta">
-          ← Work
+      <main>
+        <p className="label page-label">NO RESULTS</p>
+        <Link to="/work" className="label">
+          WORK
         </Link>
       </main>
     );
   }
 
   const label = work?.label ?? (typeof work?.project === "string" ? work.project : slug);
-  const counts = work?.domains ?? {};
+  const domains = work?.domains ?? {};
+  const order = [
+    ...MEDIUM_ORDER.filter((name) => domains[name]),
+    ...Object.keys(domains).filter((name) => !MEDIUM_ORDER.includes(name)).sort(),
+  ];
+  const span = yearSpan(work?.years);
+  const totalForFilter = medium ? (domains[medium] ?? 0) : (work?.count ?? 0);
+  const without = Math.max(0, totalForFilter - tiles.length);
+
+  function setMedium(next: string) {
+    const paramsNext = new URLSearchParams(params);
+    if (next) paramsNext.set("m", next);
+    else paramsNext.delete("m");
+    setParams(paramsNext);
+  }
 
   return (
-    <main className="year fade-in">
-      <p className="meta">
-        <Link to="/work">Work</Link>
-        {slug === "yeezus" ? (
-          <>
-            {" · "}
-            <Link to="/era/yeezus">Yeezus environment</Link>
-          </>
-        ) : null}
-        {slug === "glow-in-the-dark" ? (
-          <>
-            {" · "}
-            <Link to="/record/yetracker-3b678731de5e1b3a">Glow record</Link>
-            {" · "}
-            <Link to="/connections">Connections</Link>
-          </>
-        ) : null}
-      </p>
-      <h1 className="year__h">{label}</h1>
-      <p className="meta" style={{ maxWidth: 560, marginBottom: 36 }}>
-        {work
-          ? `${work.count.toLocaleString()} records whose project, era, or title the source ties to this work. Cross-medium only where the metadata says so.`
-          : "Loading…"}
-      </p>
-      <DisciplineLinks counts={counts} toFor={(domain) => `/medium/${domain.toLowerCase()}`} />
-      {work ? <ArchiveBrowser match={match} groupByDomain /> : null}
+    <main>
+      <header className="work-head">
+        <h1 className="title">{label}</h1>
+        <p className="label">
+          {span ? `${span} · ` : ""}
+          {(work?.count ?? 0).toLocaleString("en-US")} ITEMS
+        </p>
+      </header>
+      <div className="tabs">
+        <button type="button" className={`label ${medium ? "" : "is-on"}`} onClick={() => setMedium("")}>
+          ALL {(work?.count ?? 0).toLocaleString("en-US")}
+        </button>
+        {order.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={`label ${medium === name ? "is-on" : ""}`}
+            onClick={() => setMedium(name)}
+          >
+            {name} {(domains[name] ?? 0).toLocaleString("en-US")}
+          </button>
+        ))}
+      </div>
+      {visual ? (
+        tiles.length ? (
+          <TileGrid>
+            {tiles.slice(0, count).map((row: VisualRow, i) => (
+              <Tile
+                key={row.id}
+                id={row.id}
+                title={row.t}
+                year={row.y}
+                sub={row.m}
+                hash={row.h}
+                kind={row.k}
+                priority={i < 4}
+              />
+            ))}
+          </TileGrid>
+        ) : (
+          <p className="label">NO RESULTS</p>
+        )
+      ) : (
+        <p className="label">LOADING</p>
+      )}
+      <div className="sentinel" ref={sentinel} />
+      {work && visual && without > 0 ? (
+        <p className="label more-line">
+          {without.toLocaleString("en-US")} RECORDS WITHOUT IMAGES ·{" "}
+          <Link to={`/archive?w=${slug}&mode=index`}>VIEW LIST</Link>
+        </p>
+      ) : null}
     </main>
   );
 }
