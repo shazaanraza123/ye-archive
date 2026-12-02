@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { curated, figmaScreen } from "@/lib/archive";
+import { curated, figmaScreen } from "@/lib/curated";
 import { LazyImg } from "../components/LazyImg";
 import { Provenance } from "../components/Meta";
 

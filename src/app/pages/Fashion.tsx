@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { figmaScreen, packedById, FASHION_ID } from "@/lib/archive";
+import { FASHION_ID } from "@/lib/archive";
+import { figmaScreen, packedById } from "@/lib/curated";
 import { LazyImg } from "../components/LazyImg";
 import { Provenance } from "../components/Meta";
 

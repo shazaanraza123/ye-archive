@@ -1,4 +1,4 @@
-import curatedJson from "../data/curated.json";
+import homeRowsJson from "../data/home-rows.json";
 
 export type SearchHit = {
   id: string;
@@ -56,8 +56,14 @@ export type PackedRecord = {
     caption: string | null;
     role: string;
     editorial_role?: string;
+    hash?: string;
+    bg_kind?: BgKind;
+    bg_hex?: string;
   }[];
+  tile?: { hash: string; bg_kind: BgKind; bg_hex: string } | null;
 };
+
+export type BgKind = "cutout" | "light" | "dark" | "photo";
 
 export type AxisRow = {
   id: string;
@@ -107,7 +113,7 @@ export type Curated = {
   record_count: number;
 };
 
-export const curated = curatedJson as Curated;
+export const RECORD_COUNT = (homeRowsJson as { record_count: number }).record_count;
 
 export const GLOW_ID = "yetracker-3b678731de5e1b3a";
 export const FASHION_ID = "yzylibrary-c5ad330858772531";
@@ -137,21 +143,6 @@ export const UNREALIZED_STATUSES = [
   "PARTIAL",
   "CONFLICTING SOURCES",
 ];
-
-export function figmaScreen(screen: string): FigmaItem[] {
-  return curated.figma.filter((item) => item.screen === screen);
-}
-
-export function figmaByRecord(id: string): FigmaItem[] {
-  return curated.figma.filter((item) => item.record_id === id);
-}
-
-export function packedById(id: string): PackedRecord | null {
-  for (const item of curated.figma) {
-    if (item.record_id === id && item.record) return item.record;
-  }
-  return curated.glow.records.find((r) => r.id === id) ?? null;
-}
 
 export function localSrc(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -356,14 +347,71 @@ export function sortHits(rows: SearchHit[], sort: "chrono" | "reverse" | "title"
   return copy;
 }
 
+export type VisualRow = {
+  id: string;
+  t: string;
+  y: string | null;
+  m: string;
+  w: string | null;
+  s: string;
+  h: string;
+  k: BgKind;
+  o: string;
+};
+
+export type HomeTile = {
+  id: string;
+  title: string;
+  year: string | null;
+  medium: string;
+  hash: string;
+  kind: BgKind;
+  sub?: string;
+};
+
+export type WorkCover = {
+  slug: string;
+  label: string;
+  years: string;
+  count: number;
+  anchor: number | null;
+  hash: string | null;
+  kind: BgKind | null;
+  title: string | null;
+  year: string | null;
+};
+
+export type HomeRows = {
+  record_count: number;
+  image_count: number;
+  selected: HomeTile[];
+  rows: { slug: string; title: string; meta: string; href: string; tiles: HomeTile[] }[];
+  sources: { name: string; count: number; url: string }[];
+  covers: WorkCover[];
+};
+
+export function thumb(hash: string, size: 400 | 1200 = 400): string {
+  return `/t/${size}/${hash}.webp`;
+}
+
+let visualPromise: Promise<VisualRow[]> | null = null;
+
+export function loadVisualIndex(): Promise<VisualRow[]> {
+  if (!visualPromise) {
+    visualPromise = fetch("/idx/visual.json")
+      .then((res) => {
+        if (!res.ok) return [];
+        return res.json() as Promise<VisualRow[]>;
+      })
+      .catch(() => []);
+  }
+  return visualPromise;
+}
+
 export const NAV = [
-  { label: "Time", to: "/time" },
-  { label: "Medium", to: "/medium" },
+  { label: "Archive", to: "/archive" },
   { label: "Work", to: "/work" },
-  { label: "People", to: "/people" },
   { label: "Search", to: "/search" },
-  { label: "Unrealized", to: "/unrealized" },
-  { label: "Connections", to: "/connections" },
 ] as const;
 
-export const PAGE_SIZE = 40;
+export const PAGE_SIZE = 60;

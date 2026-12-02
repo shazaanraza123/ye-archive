@@ -1,62 +1,64 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import {
   GLOW_ID,
-  dash,
-  figmaScreen,
   loadRecord,
-  loadSearchIndex,
   localSrc,
   slugify,
+  thumb,
+  type BgKind,
   type PackedRecord,
-  type SearchHit,
+  type VisualRow,
 } from "@/lib/archive";
-import { LazyImg } from "../components/LazyImg";
-import { Provenance } from "../components/Meta";
+import { workBySlug, workSlugFor } from "@/lib/works";
+import { useVisualIndex } from "../useArchive";
+import { EraRow } from "../components/EraRow";
+import { TextTile } from "../components/TextTile";
+import { Tile } from "../components/Tile";
 
-const SUGGEST_CAP = 8;
-
-const ROLE_RANK: Record<string, number> = {
-  product: 100,
-  "on-body": 90,
-  front: 80,
-  back: 70,
-  detail: 60,
-  label: 55,
-  construction: 50,
-  runway: 40,
-  prototype: 35,
-  sketch: 20,
-  render: 15,
-  reference: 10,
-  primary: 6,
-  unknown: 5,
+type Shot = {
+  src: string;
+  master: string;
+  hash?: string;
+  kind: BgKind;
+  bg?: string;
+  width: number | null;
+  height: number | null;
 };
 
-function rankOf(role?: string | null) {
-  return ROLE_RANK[role ?? ""] ?? 5;
-}
-
-function fashionLabel(role?: string | null) {
-  if (role === "front") return "FRONT";
-  if (role === "back") return "BACK";
-  if (role === "on-body") return "ON BODY";
-  if (role === "detail" || role === "label" || role === "construction") return "DETAIL";
-  if (role === "sketch" || role === "render" || role === "reference") return "REFERENCE/SKETCH";
-  return null;
+function shotsOf(record: PackedRecord): Shot[] {
+  return record.images
+    .filter((img) => img.local_path)
+    .map((img) => {
+      const master = localSrc(img.local_path) ?? "";
+      const kind = img.bg_kind ?? "photo";
+      return {
+        src: img.hash ? thumb(img.hash, 1200) : master,
+        master,
+        hash: img.hash,
+        kind,
+        bg: img.bg_hex,
+        width: img.width,
+        height: img.height,
+      };
+    })
+    .filter((shot) => shot.master);
 }
 
 export function RecordPage() {
   const { id = GLOW_ID } = useParams();
   const [found, setFound] = useState<PackedRecord | null>(null);
   const [missing, setMissing] = useState(false);
-  const [index, setIndex] = useState<SearchHit[] | null>(null);
   const [view, setView] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(false);
+  const visual = useVisualIndex();
 
   useEffect(() => {
     setFound(null);
     setMissing(false);
     setView(0);
+    setOpen(false);
     let alive = true;
     loadRecord(id).then((row) => {
       if (!alive) return;
@@ -69,350 +71,230 @@ export function RecordPage() {
   }, [id]);
 
   useEffect(() => {
-    let alive = true;
-    loadSearchIndex().then((rows) => {
-      if (alive) setIndex(rows);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
-  const isGlowMaster = id === GLOW_ID;
-  const figma = isGlowMaster ? figmaScreen("04-record-glow-in-the-dark") : [];
-  const fashionStudy = !isGlowMaster && (found?.domain === "FASHION" || found?.domain === "OBJECTS");
+  const shots = useMemo(() => (found ? shotsOf(found) : []), [found]);
+  const current = shots[view] ?? shots[0];
 
-  const ranked = useMemo(() => {
-    if (!found) return [];
-    return found.images
-      .filter((img) => img.local_path)
-      .slice()
-      .sort((a, b) => {
-        const ra = rankOf(a.editorial_role ?? a.role);
-        const rb = rankOf(b.editorial_role ?? b.role);
-        if (rb !== ra) return rb - ra;
-        return (b.width ?? 0) - (a.width ?? 0);
-      });
-  }, [found]);
-
-  const archiveImages = ranked
-    .map((img) => localSrc(img.local_path))
-    .filter((src): src is string => Boolean(src));
-
-  const images = isGlowMaster
-    ? figma.map((f) => f.src).filter(Boolean)
-    : archiveImages;
-
-  const current = images[view] ?? images[0] ?? null;
-  const currentMeta = ranked[view] ?? ranked[0];
-
-  const documented = useMemo(() => {
-    if (!found || !index) return [];
-    return found.related_records
-      .map((rid) => index.find((h) => h.id === rid))
-      .filter((h): h is SearchHit => Boolean(h));
-  }, [found, index]);
-
-  const suggested = useMemo(() => {
-    if (!found || !index) return [];
-    const related = new Set(found.related_records);
-    const pool = index.filter((h) => {
-      if (h.id === found.id || related.has(h.id)) return false;
-      if (found.project && h.project === found.project) return true;
-      if (found.era && h.era === found.era && found.project && h.project === found.project) {
-        return true;
-      }
-      if (found.era && h.era === found.era) return true;
-      if (!found.people.length) return false;
-      const theirs = new Set(
-        [...(h.names ?? []), ...(h.people ?? [])].map((n) => n.toLowerCase()),
-      );
-      return found.people.some((p) => theirs.has(p.toLowerCase()));
-    });
-    const withImg = pool.filter((h) => h.img);
-    const rest = pool.filter((h) => !h.img);
-    return [...withImg, ...rest].slice(0, SUGGEST_CAP);
-  }, [found, index]);
+  useEffect(() => {
+    setOn(false);
+  }, [current?.src]);
 
   if (missing) {
     return (
-      <main className="ye-page fade-in">
-        <p className="meta">Record not in the local archive.</p>
+      <main>
+        <p className="label page-label">NO RESULTS</p>
       </main>
     );
   }
-
   if (!found) {
     return (
-      <main className="ye-page fade-in">
-        <p className="meta">Loading record…</p>
+      <main>
+        <p className="label page-label">LOADING</p>
       </main>
     );
   }
 
-  const people = found.people.filter(Boolean);
-  const orgs = found.organizations.filter(Boolean);
-  const refs = found.references.filter(Boolean);
-  const claims = found.source_claims.filter((c) => c.field !== "headers");
+  const self = visual?.find((row) => row.id === found.id);
+  const workSlug = self?.w ?? workSlugFor(found) ?? (found.project ? slugify(found.project) : null);
+  const work = workSlug ? workBySlug(workSlug) : undefined;
+  const workLabel = work?.label ?? found.project;
 
   return (
-    <main className="record fade-in">
-      <div className="record__media">
-        {current ? <LazyImg src={current} alt={found.title} loading="eager" /> : <div className="record__void" />}
-        {currentMeta && !isGlowMaster ? (
-          <div className="meta" style={{ marginTop: 12 }}>
-            {fashionStudy && fashionLabel(currentMeta.editorial_role)
-              ? fashionLabel(currentMeta.editorial_role)
-              : null}
-            {fashionStudy && fashionLabel(currentMeta.editorial_role) ? " · " : null}
-            {currentMeta.caption ? currentMeta.caption : `${ranked.length} source stills`}
-          </div>
-        ) : null}
-        {isGlowMaster ? (
-          <div className="meta" style={{ marginTop: 12 }}>
-            Glow in the Dark — master composition
-          </div>
-        ) : null}
-        {!isGlowMaster && ranked.length > 1 ? (
-          <div className={fashionStudy ? "record__study" : "record__viewer"}>
-            {ranked.map((img, i) => {
-              const src = localSrc(img.local_path);
-              if (!src) return null;
-              const label = fashionStudy ? fashionLabel(img.editorial_role) : null;
-              return (
-                <button
-                  key={`${img.original_url}-${i}`}
-                  type="button"
-                  className={i === view ? "is-on" : ""}
-                  onClick={() => setView(i)}
-                >
-                  <LazyImg src={src} alt="" loading="eager" />
-                  <span className="meta">
-                    {label ?? (fashionStudy ? "" : String(i + 1).padStart(2, "0"))}
-                  </span>
+    <main>
+      <div className="record">
+        <div>
+          {current ? (
+            <Stage
+              shot={current}
+              title={found.title}
+              year={found.year}
+              on={on}
+              setOn={setOn}
+              onOpen={() => setOpen(true)}
+              onStep={(dir) => setView((v) => Math.min(shots.length - 1, Math.max(0, v + dir)))}
+            />
+          ) : (
+            <TextTile title={found.title} medium={found.domain} year={found.year} />
+          )}
+          {shots.length > 1 ? (
+            <p className="label record__count">
+              {view + 1}/{shots.length}
+            </p>
+          ) : null}
+          {shots.length > 1 ? (
+            <div className="record__thumbs">
+              {shots.map((shot, i) => (
+                <button key={`${shot.master}-${i}`} type="button" className={i === view ? "is-on" : ""} onClick={() => setView(i)}>
+                  <img src={shot.hash ? thumb(shot.hash, 400) : shot.master} alt="" width={64} height={64} />
                 </button>
-              );
-            })}
-          </div>
-        ) : isGlowMaster && images.length > 1 ? (
-          <div className="record__viewer">
-            {images.map((src, i) => (
-              <button
-                key={`${src}-${i}`}
-                type="button"
-                className={i === view ? "is-on" : ""}
-                onClick={() => setView(i)}
-              >
-                <LazyImg src={src} alt="" />
-                <span className="meta">{String(i + 1).padStart(2, "0")}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <aside>
-        <h1 className="record__title">{found.title}</h1>
-        <Provenance
-          source={found.source.name}
-          url={found.source.url}
-          date={found.date ?? found.year}
-          status={found.status}
-          statusTerm={found.status_source_term}
-        />
-        {found.description ? (
-          <p style={{ marginTop: 28, fontSize: 16, lineHeight: 1.4, maxWidth: "36em" }}>
-            {found.description}
-          </p>
-        ) : null}
-        <dl className="record__meta">
-          {found.type ? (
-            <>
-              <dt className="record__k">Type</dt>
-              <dd className="record__v">
-                {found.type}
-                {found.subtype ? ` / ${found.subtype}` : ""}
-              </dd>
-            </>
+              ))}
+            </div>
           ) : null}
-          {found.date || found.year ? (
-            <>
-              <dt className="record__k">Date</dt>
-              <dd className="record__v">{dash(found.date ?? found.year)}</dd>
-            </>
-          ) : null}
+        </div>
+        <aside className="record__side">
+          <h1 className="title">{found.title}</h1>
           {found.year ? (
-            <>
-              <dt className="record__k">Year</dt>
-              <dd className="record__v">
-                <Link to={`/year/${found.year}`}>{found.year}</Link>
-              </dd>
-            </>
+            <Line k="YEAR" v={<Link to={`/archive?y=${found.year}`}>{found.year}</Link>} />
           ) : null}
-          {found.era ? (
-            <>
-              <dt className="record__k">Era</dt>
-              <dd className="record__v">{found.era}</dd>
-            </>
-          ) : null}
-          {found.project ? (
-            <>
-              <dt className="record__k">Project</dt>
-              <dd className="record__v">
-                <Link to={`/work/${slugify(found.project)}`}>{found.project}</Link>
-              </dd>
-            </>
+          {workLabel && workSlug ? (
+            <Line k="WORK" v={<Link to={`/work/${workSlug}`}>{workLabel}</Link>} />
           ) : null}
           {found.domain ? (
-            <>
-              <dt className="record__k">Medium</dt>
-              <dd className="record__v">
-                <Link to={`/medium/${found.domain.toLowerCase()}`}>{found.domain}</Link>
-              </dd>
-            </>
+            <Line k="MEDIUM" v={<Link to={`/medium/${found.domain.toLowerCase()}`}>{found.domain}</Link>} />
           ) : null}
-          {found.status ? (
-            <>
-              <dt className="record__k">Status</dt>
-              <dd className="record__v">
-                {found.status}
-                {found.status_source_term ? ` · source term: ${found.status_source_term}` : ""}
-              </dd>
-            </>
+          {found.type ? (
+            <Line
+              k="TYPE"
+              v={found.subtype && found.subtype.toLowerCase() !== found.type.toLowerCase() ? `${found.type} / ${found.subtype}` : found.type}
+            />
           ) : null}
-          {people.length ? (
-            <>
-              <dt className="record__k">People</dt>
-              <dd className="record__v">
-                {people.map((p, i) => {
-                  const compound = /[,&/]|\band\b/i.test(p);
-                  return (
-                    <span key={`${p}-${i}`}>
-                      {i ? " · " : null}
-                      {compound ? p : <Link to={`/people/${slugify(p)}`}>{p}</Link>}
-                    </span>
-                  );
-                })}
-              </dd>
-            </>
-          ) : null}
-          {orgs.length ? (
-            <>
-              <dt className="record__k">Organizations</dt>
-              <dd className="record__v">{orgs.join(" · ")}</dd>
-            </>
-          ) : null}
-          {found.source.name ? (
-            <>
-              <dt className="record__k">Source</dt>
-              <dd className="record__v">
-                {found.source.url ? (
+          {found.status ? <Line k="STATUS" v={found.status} /> : null}
+          {found.source?.name ? (
+            <Line
+              k="SOURCE"
+              v={
+                found.source.url ? (
                   <a href={found.source.url} target="_blank" rel="noreferrer">
-                    {found.source.name}
+                    {found.source.name} ↗
                   </a>
                 ) : (
                   found.source.name
-                )}
-              </dd>
-            </>
+                )
+              }
+            />
           ) : null}
-          {documented.length ? (
-            <>
-              <dt className="record__k">Related</dt>
-              <dd className="record__v">
-                <div className="meta meta-ink" style={{ marginBottom: 8 }}>
-                  Documented — related_records
-                </div>
-                {documented.map((h) => (
-                  <div key={h.id}>
-                    <Link to={`/record/${h.id}`}>{h.title}</Link>
-                  </div>
-                ))}
-              </dd>
-            </>
-          ) : null}
-          {found.related_unresolved ? (
-            <>
-              <dt className="record__k">Unresolved</dt>
-              <dd className="record__v">
-                {found.related_unresolved} source identifiers do not resolve in this archive
-              </dd>
-            </>
-          ) : null}
-          {suggested.length ? (
-            <>
-              <dt className="record__k">Suggested</dt>
-              <dd className="record__v">
-                <div className="meta" style={{ marginBottom: 8 }}>
-                  Algorithmic — shared project, era, or person. Not a documented link. Shared
-                  year is not treated as fact.
-                </div>
-                {suggested.map((h) => (
-                  <div key={h.id}>
-                    <Link to={`/record/${h.id}`}>{h.title}</Link>
-                  </div>
-                ))}
-              </dd>
-            </>
-          ) : null}
-          {refs.length ? (
-            <>
-              <dt className="record__k">References</dt>
-              <dd className="record__v">
-                {refs.map((r) => (
-                  <div key={r}>
-                    <a href={r} target="_blank" rel="noreferrer">
-                      {r}
-                    </a>
-                  </div>
-                ))}
-              </dd>
-            </>
-          ) : null}
-        </dl>
-        {claims.length ? (
-          <div className="record__claims">
-            <div className="meta meta-ink">Source claims — not silently merged</div>
-            {claims.map((c, i) => (
-              <div key={`${c.field}-${i}`} className="meta" style={{ marginTop: 8 }}>
-                {c.field}: {c.value} · {c.source_name} ·{" "}
-                <a href={c.source_url} target="_blank" rel="noreferrer">
-                  URL
-                </a>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </aside>
-      {isGlowMaster && figma.length > 1 ? (
-        <div className="record__more">
-          {figma.slice(1).map((item) => (
-            <Link key={item.file} to={`/record/${item.record_id}`}>
-              <LazyImg src={item.src} alt={item.record_title} />
-              <div className="meta" style={{ marginTop: 8 }}>
-                {item.record_title}
-                <br />
-                {item.source_name}
-              </div>
-            </Link>
-          ))}
+          {found.description ? <p className="body">{found.description}</p> : null}
+        </aside>
+        <div className="record__below">
+          <Related
+            title="SAME WORK · OTHER MEDIUM"
+            href={workSlug ? `/archive?w=${workSlug}` : undefined}
+            rows={
+              visual && workSlug
+                ? visual
+                    .filter((row) => row.w === workSlug && row.m !== found.domain && row.id !== found.id)
+                    .sort((a, b) => a.id.localeCompare(b.id))
+                    .slice(0, 6)
+                : []
+            }
+          />
+          <Related
+            title="DOCUMENTED LINK"
+            rows={(found.related_records ?? [])
+              .map((rid) => visual?.find((row) => row.id === rid))
+              .filter((row): row is VisualRow => Boolean(row))
+              .slice(0, 6)}
+          />
+          <Related
+            title="SAME YEAR"
+            href={found.year ? `/archive?y=${found.year}` : undefined}
+            rows={
+              visual && found.year
+                ? visual
+                    .filter((row) => row.y === found.year && row.id !== found.id)
+                    .sort((a, b) => a.id.localeCompare(b.id))
+                    .slice(0, 6)
+                : []
+            }
+          />
         </div>
-      ) : documented.length ? (
-        <div className="record__more">
-          {documented
-            .filter((h) => h.img)
-            .slice(0, 6)
-            .map((h) => (
-              <Link key={h.id} to={`/record/${h.id}`}>
-                <LazyImg src={h.img} alt={h.title} />
-                <div className="meta" style={{ marginTop: 8 }}>
-                  {h.title}
-                  <br />
-                  documented relation
-                </div>
-              </Link>
-            ))}
+      </div>
+      {open && current ? (
+        <div className="lightbox" role="dialog" aria-label={found.title}>
+          <button type="button" className="label lightbox__close" onClick={() => setOpen(false)}>
+            CLOSE
+          </button>
+          <img src={current.master} alt={found.title} />
         </div>
       ) : null}
     </main>
+  );
+}
+
+function Line({ k, v }: { k: string; v: ReactNode }) {
+  return (
+    <div className="record__line label">
+      <span className="record__k">{k}</span>
+      <span className="record__v">{v}</span>
+    </div>
+  );
+}
+
+function Stage({
+  shot,
+  title,
+  year,
+  on,
+  setOn,
+  onOpen,
+  onStep,
+}: {
+  shot: Shot;
+  title: string;
+  year: string | null;
+  on: boolean;
+  setOn: (v: boolean) => void;
+  onOpen: () => void;
+  onStep: (dir: number) => void;
+}) {
+  const contain = shot.kind !== "photo";
+  const startX = useRef(0);
+  const swiped = useRef(false);
+  return (
+    <div
+      className="record__stage"
+      style={shot.kind === "dark" ? { background: shot.bg || "#111111" } : undefined}
+      onTouchStart={(e) => {
+        startX.current = e.changedTouches[0].clientX;
+        swiped.current = false;
+      }}
+      onTouchEnd={(e) => {
+        const dx = e.changedTouches[0].clientX - startX.current;
+        if (dx > 40) {
+          swiped.current = true;
+          onStep(-1);
+        } else if (dx < -40) {
+          swiped.current = true;
+          onStep(1);
+        }
+      }}
+    >
+      <img
+        src={shot.src}
+        alt={year ? `${title}, ${year}` : title}
+        width={shot.width ?? 1200}
+        height={shot.height ?? 1200}
+        loading="eager"
+        decoding="async"
+        {...{ fetchpriority: "high" }}
+        className={`tile__img tile__img--${contain ? "contain" : "cover"}${shot.kind === "light" ? " is-light" : ""}${on ? " is-on" : ""}`}
+        onLoad={() => setOn(true)}
+        onClick={() => {
+          if (swiped.current) {
+            swiped.current = false;
+            return;
+          }
+          onOpen();
+        }}
+      />
+    </div>
+  );
+}
+
+function Related({ title, href, rows }: { title: string; href?: string; rows: VisualRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <EraRow title={title} href={href}>
+      {rows.map((row) => (
+        <Tile key={row.id} id={row.id} title={row.t} year={row.y} sub={row.m} hash={row.h} kind={row.k} />
+      ))}
+    </EraRow>
   );
 }

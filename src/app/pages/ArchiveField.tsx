@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { figmaScreen } from "@/lib/archive";
+import { figmaScreen } from "@/lib/curated";
 import { LazyImg } from "../components/LazyImg";
 
 type Spot = { x: number; y: number; w: number };
@@ -91,9 +91,6 @@ export function ArchiveField() {
 
   return (
     <main className="field fade-in" ref={wrap}>
-      <div className="field__hint meta">
-        Archive field · years as space · drag / scroll to move
-      </div>
       <div
         className="field__plane"
         ref={plane}

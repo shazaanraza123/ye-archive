@@ -304,14 +304,15 @@ export async function saveImage(
   const outW = shouldResize ? Math.round(w * (MAX_STORE_EDGE / longEdge)) : w;
   const outH = shouldResize ? Math.round(h * (MAX_STORE_EDGE / longEdge)) : h;
 
-  const ext = destRel.toLowerCase().endsWith(".png") ? "png" : "jpg";
-  const finalRel = destRel.replace(/\.[a-z0-9]+$/i, ext === "png" ? ".png" : ".jpg");
+  const keepAlpha = Boolean(meta.hasAlpha);
+  const ext = keepAlpha ? "webp" : "jpg";
+  const finalRel = destRel.replace(/\.[a-z0-9]+$/i, `.${ext}`);
   const finalAbs = path.join(ROOT, finalRel);
 
   try {
     let out = pipeline.clone().rotate();
     if (shouldResize) out = out.resize({ width: outW, height: outH, fit: "inside", withoutEnlargement: true });
-    if (ext === "png") await out.png({ compressionLevel: 9 }).toFile(finalAbs);
+    if (keepAlpha) await out.webp({ quality: 88, alphaQuality: 90 }).toFile(finalAbs);
     else await out.jpeg({ quality: 85, mozjpeg: true }).toFile(finalAbs);
   } catch (e) {
     return { saved: null, skipReason: `encode-failed:${e instanceof Error ? e.message : e}` };
@@ -350,7 +351,7 @@ export function imageDest(
   let ext = "jpg";
   try {
     const p = new URL(originalUrl).pathname.toLowerCase();
-    if (p.endsWith(".png") || p.endsWith(".webp")) ext = "jpg";
+    if (p.endsWith(".png") || p.endsWith(".webp")) ext = "webp";
     if (p.endsWith(".gif")) ext = "jpg";
   } catch {
     /* keep jpg */

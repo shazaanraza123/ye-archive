@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ArchiveRecord } from "../scrapers/types.ts";
+import { WORK_DEFS, anchorYear, yearSpan } from "../src/lib/works.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const records = JSON.parse(
@@ -207,21 +208,6 @@ for (const r of records) {
   }
 }
 
-const WORK_DEFS = [
-  { slug: "yeezus", label: "Yeezus", project: ["Yeezus", "Yeezus 2"], era: ["Yeezus"] },
-  { slug: "808s-heartbreak", label: "808s & Heartbreak", project: ["808s & Heartbreak"], era: ["808s & Heartbreak"] },
-  { slug: "the-college-dropout", label: "The College Dropout", project: ["The College Dropout", "Before The College Dropout"], era: ["The College Dropout", "Before The College Dropout"] },
-  { slug: "late-registration", label: "Late Registration", project: ["Late Registration"], era: ["Late Registration"] },
-  { slug: "graduation", label: "Graduation", project: ["Graduation"], era: ["Graduation"] },
-  { slug: "donda", label: "Donda", project: ["DONDA 2 [V1]", "DONDA [V1]", "Donda [V3]", "Donda [V2]", "Donda"], era: ["Donda", "DONDA"] },
-  { slug: "the-life-of-pablo", label: "The Life Of Pablo", project: ["The Life Of Pablo"], era: ["The Life Of Pablo"] },
-  { slug: "jesus-is-king", label: "Jesus Is King", project: ["JESUS IS KING", "Jesus Is King"], era: ["Jesus Is King"] },
-  { slug: "yeezy-season", label: "Yeezy Season", project: ["Yeezy Season"], era: ["Yeezy Season"] },
-  { slug: "yzy-gap", label: "YZY GAP", project: ["YZY GAP", "YZY GAP Engineered by Balenciaga"], era: ["YZY GAP"] },
-  { slug: "vultures", label: "Vultures", project: ["VULTURES 1", "VULTURES 2", "Vultures"], era: ["Vultures"] },
-  { slug: "glow-in-the-dark", label: "Glow In The Dark", titleIncludes: ["Glow In The Dark", "Glow in the Dark"] },
-] as const;
-
 const works = WORK_DEFS.map((w) => {
   let count = 0;
   const domainCounts: Record<string, number> = {};
@@ -332,6 +318,18 @@ const slim = records.map((r) => ({
 }));
 writeFileSync(join(root, "public/search-index.json"), JSON.stringify(slim));
 
+type TileMeta = { hash: string; bg_kind: string; bg_hex: string };
+const tileFile = (() => {
+  try {
+    return JSON.parse(readFileSync(join(root, "data/image-tiles.json"), "utf8")) as {
+      tiles: Record<string, TileMeta>;
+      images: Record<string, TileMeta>;
+    };
+  } catch {
+    return { tiles: {} as Record<string, TileMeta>, images: {} as Record<string, TileMeta> };
+  }
+})();
+
 const shards = new Map<string, object[]>();
 for (const r of records) {
   const key = shardKey(r.id);
@@ -356,7 +354,10 @@ for (const r of records) {
     source: r.source,
     source_claims: (r.source_claims ?? []).filter((c) => c.field !== "headers"),
     confidence: r.confidence,
-    images: rankedLocals(r).map((i) => ({
+    tile: tileFile.tiles[r.id] ?? null,
+    images: rankedLocals(r).map((i) => {
+      const meta = tileFile.images[`${r.id}|${i.original_url}`];
+      return {
         local_path: publicUrl(i.local_path),
         original_url: i.original_url,
         source_page: i.source_page,
@@ -365,7 +366,11 @@ for (const r of records) {
         editorial_role: roleFor(r.id, i.original_url)?.editorial_role ?? i.role,
         width: i.width,
         height: i.height,
-      })),
+        ...(meta
+          ? { hash: meta.hash, bg_kind: meta.bg_kind, bg_hex: meta.bg_hex }
+          : {}),
+      };
+    }),
   };
   const list = shards.get(key) ?? [];
   list.push(row);
@@ -379,6 +384,178 @@ for (const [key, list] of shards) {
   writeFileSync(join(recDir, `${key}.json`), JSON.stringify(list));
 }
 
+type VRow = {
+  id: string;
+  t: string;
+  y: string | null;
+  m: string;
+  w: string | null;
+  s: string;
+  h: string;
+  k: "cutout" | "light" | "dark" | "photo";
+  o: string;
+};
+
+const MEDIUM_ORDER = [
+  "DESIGN",
+  "FASHION",
+  "MUSIC",
+  "PHOTOGRAPHY",
+  "PERFORMANCE",
+  "FILM",
+  "OBJECTS",
+  "EPHEMERA",
+  "WRITING",
+];
+
+function kindRank(k: VRow["k"]): number {
+  if (k === "cutout" || k === "light") return 0;
+  if (k === "photo") return 1;
+  return 2;
+}
+
+function mixTiles(rows: VRow[], n = 6): VRow[] {
+  const buckets = new Map<string, VRow[]>();
+  for (const row of rows) {
+    const list = buckets.get(row.m) ?? [];
+    list.push(row);
+    buckets.set(row.m, list);
+  }
+  for (const list of buckets.values()) {
+    list.sort((a, b) => kindRank(a.k) - kindRank(b.k) || a.id.localeCompare(b.id));
+  }
+  const order = [
+    ...MEDIUM_ORDER.filter((m) => buckets.has(m)),
+    ...[...buckets.keys()].filter((m) => !MEDIUM_ORDER.includes(m)).sort(),
+  ];
+  const picked: VRow[] = [];
+  while (picked.length < n) {
+    let moved = false;
+    for (const medium of order) {
+      const list = buckets.get(medium);
+      if (!list?.length) continue;
+      picked.push(list.shift()!);
+      moved = true;
+      if (picked.length === n) break;
+    }
+    if (!moved) break;
+  }
+  return picked;
+}
+
+function toTile(row: VRow, sub: string) {
+  return {
+    id: row.id,
+    title: row.t,
+    year: row.y,
+    medium: row.m,
+    hash: row.h,
+    kind: row.k,
+    sub,
+  };
+}
+
+let visualRows: VRow[] = [];
+try {
+  visualRows = JSON.parse(readFileSync(join(root, "public/idx/visual.json"), "utf8")) as VRow[];
+} catch {
+  visualRows = [];
+}
+const byWorkFile = new Map<string, VRow[]>();
+for (const row of visualRows) {
+  if (!row.w) continue;
+  const list = byWorkFile.get(row.w) ?? [];
+  list.push(row);
+  byWorkFile.set(row.w, list);
+}
+const workIdx = join(root, "public/idx/w");
+mkdirSync(workIdx, { recursive: true });
+for (const [slug, list] of byWorkFile) {
+  writeFileSync(join(workIdx, `${slug}.json`), JSON.stringify(list));
+}
+const byWork = byWorkFile;
+
+let selectedIds: string[] = [];
+try {
+  selectedIds = (JSON.parse(readFileSync(join(root, "src/data/home.json"), "utf8")) as { selected?: string[] }).selected ?? [];
+} catch {
+  selectedIds = [];
+}
+const visualById = new Map(visualRows.map((r) => [r.id, r]));
+const selected = selectedIds
+  .map((id) => visualById.get(id))
+  .filter((r): r is VRow => Boolean(r))
+  .map((r) => toTile(r, r.m));
+
+const orderedWorks = [...works].sort((a, b) => {
+  const ay = anchorYear(a.years) ?? 9999;
+  const by = anchorYear(b.years) ?? 9999;
+  if (ay !== by) return ay - by;
+  return a.label.localeCompare(b.label);
+});
+
+const rows = orderedWorks.flatMap((work) => {
+  const pool = byWork.get(work.slug) ?? [];
+  if (pool.length < 3) return [];
+  const span = yearSpan(work.years);
+  const tiles = mixTiles(pool, 6).map((r) => toTile(r, r.m));
+  return [
+    {
+      slug: work.slug,
+      title: work.label.toUpperCase(),
+      meta: `${span ? `${span} · ` : ""}${work.count.toLocaleString("en-US")} ITEMS`,
+      href: `/work/${work.slug}`,
+      tiles,
+    },
+  ];
+});
+
+const covers = orderedWorks.map((work) => {
+  const pool = [...(byWork.get(work.slug) ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+  const design = pool.filter((r) => r.m === "DESIGN");
+  const lightDesign = design.find((r) => r.k === "cutout" || r.k === "light");
+  const tile = lightDesign ?? pool[0] ?? null;
+  return {
+    slug: work.slug,
+    label: work.label,
+    years: yearSpan(work.years),
+    count: work.count,
+    anchor: anchorYear(work.years),
+    hash: tile?.h ?? null,
+    kind: tile?.k ?? null,
+    title: tile?.t ?? null,
+    year: tile?.y ?? null,
+  };
+});
+
+const sourceMap = new Map<string, { count: number; url: string }>();
+for (const rec of records) {
+  const name = rec.source?.name;
+  if (!name) continue;
+  const cur = sourceMap.get(name) ?? { count: 0, url: "" };
+  cur.count += 1;
+  if (!cur.url && rec.source?.url) {
+    try {
+      cur.url = new URL(rec.source.url).origin;
+    } catch {
+      cur.url = rec.source.url;
+    }
+  }
+  sourceMap.set(name, cur);
+}
+
+const homeRows = {
+  record_count: records.length,
+  image_count: visualRows.length,
+  selected,
+  rows,
+  sources: [...sourceMap.entries()]
+    .map(([name, v]) => ({ name, count: v.count, url: v.url }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  covers,
+};
+writeFileSync(join(root, "src/data/home-rows.json"), JSON.stringify(homeRows));
+
 console.log(
   JSON.stringify({
     people: people.length,
@@ -388,5 +565,8 @@ console.log(
     projects_indexed: Object.keys(projects).filter((k) => projects[k].count >= 20).length,
     search_bytes: JSON.stringify(slim).length,
     shards: shards.size,
+    home_rows: rows.length,
+    home_selected: selected.length,
+    visual: visualRows.length,
   }),
 );
